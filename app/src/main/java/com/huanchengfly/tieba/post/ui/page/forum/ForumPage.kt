@@ -251,12 +251,16 @@ private fun ForumHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-//                    Icon(
-//                        imageVector = Icons.Rounded.KeyboardArrowRight,
-//                        contentDescription = null,
-//                        modifier = Modifier.size(16.dp)
-//                    )
                 }
+                // Required forum header subtitle (§2.3): "关注 X · 帖子 Y"
+                Text(
+                    text = "关注 ${forum.member_num.getShortNumString()} · 帖子 ${forum.thread_num.getShortNumString()}",
+                    style = MaterialTheme.typography.caption,
+                    color = ExtendedTheme.colors.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 AnimatedVisibility(visible = forum.is_like == 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         LinearProgressIndicator(

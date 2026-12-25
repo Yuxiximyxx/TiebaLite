@@ -33,8 +33,17 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
+import com.huanchengfly.tieba.post.ui.miuix.liquidGlass
+import com.huanchengfly.tieba.post.ui.miuix.liquidGlassTint
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenuItem
@@ -1929,46 +1938,75 @@ private fun BottomBar(
     hasAgreed: Boolean = false,
     agreeNum: Long = 0,
 ) {
-    Column(
-        modifier = Modifier.background(ExtendedTheme.colors.threadBottomBar)
+    // Floating reply capsule (§2.4): detached from bottom edge, 16dp side margin,
+    // 16dp bottom gap above navigationBars, full pill shape, real glass when backdrop supplied.
+    val dark = isDarkSurface()
+    val backdrop = LocalContentBackdrop.current
+    val capsuleShape = RoundedCornerShape(percent = 50)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.30f else 0.12f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = DesignTokens.ContentPadding, vertical = DesignTokens.DockBottomGap),
     ) {
         Row(
             modifier = Modifier
-                .height(IntrinsicSize.Min)
+                .fillMaxWidth()
+                .height(52.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = capsuleShape,
+                    clip = false,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor,
+                )
+                .then(
+                    if (GlassPrefs.glassEnabled && backdrop != null) {
+                        Modifier
+                            .liquidGlass(backdrop, capsuleShape, liquidGlassTint())
+                            .border(1.dp, DesignTokens.glassBorder(dark), capsuleShape)
+                    } else {
+                        Modifier
+                            .background(DesignTokens.cardSurface(dark), capsuleShape)
+                            .border(1.dp, DesignTokens.cardBorder(dark), capsuleShape)
+                    },
+                )
+                .clip(capsuleShape)
                 .then(modifier)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (user.get { is_login } == 1 && !LocalContext.current.appPreferences.hideReply) {
                 Avatar(
                     data = StringUtil.getAvatarUrl(user.get { portrait }),
                     size = Sizes.Tiny,
                     contentDescription = user.get { name },
-                    modifier = Modifier
-                        .padding(vertical = 8.dp)
                 )
 
                 Row(
                     modifier = Modifier
-                        .padding(vertical = 8.dp)
                         .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(ExtendedTheme.colors.bottomBarSurface)
+                        .clip(CircleShape)
+                        .background(
+                            if (dark) Color.White.copy(alpha = 0.08f)
+                            else Color.Black.copy(alpha = 0.05f),
+                        )
                         .debounceClickable(onClick = onClickReply)
-                        .padding(8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
                         text = stringResource(id = R.string.tip_reply_thread),
                         style = MaterialTheme.typography.caption,
-                        color = ExtendedTheme.colors.onBottomBarSurface,
+                        color = ExtendedTheme.colors.textSecondary,
                     )
                 }
             } else {
                 Spacer(
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(40.dp),
                 )
             }
 
@@ -1976,15 +2014,15 @@ private fun BottomBar(
                 hasAgreed = hasAgreed,
                 agreeNum = agreeNum,
                 onClick = onAgree,
-                modifier = Modifier.fillMaxHeight()
+                modifier = Modifier.fillMaxHeight(),
             )
 
             Box(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .debounceClickable(onClick = onClickMore)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
+                    .size(DesignTokens.InlineTouchTargetMin)
+                    .clip(CircleShape)
+                    .debounceClickable(onClick = onClickMore),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
@@ -1992,16 +2030,6 @@ private fun BottomBar(
                     tint = ExtendedTheme.colors.textSecondary,
                 )
             }
-        }
-
-        Box(
-            modifier = Modifier
-                .requiredHeightIn(min = if (LocalContext.current.appPreferences.liftUpBottomBar) 16.dp else 0.dp)
-        ) {
-            Spacer(
-                modifier = Modifier
-                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
-            )
         }
     }
 }

@@ -25,7 +25,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
@@ -157,26 +161,36 @@ fun ReplyDialog(
         dialogState = state,
         imePadding = false,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-            color = ExtendedTheme.colors.windowBackground,
-            elevation = 0.dp,
+        // Floating editor card (§2.5): 24dp margins, rounded corners, dimmed scrim,
+        // rises with keyboard with 12dp clearance above IME.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = DesignTokens.DialogHorizontalMargin)
+                .padding(bottom = 12.dp, top = 24.dp),
         ) {
-            ReplyPageContent(
-                viewModel = pageViewModel(),
-                onBack = { dismiss() },
-                forumId = args.forumId,
-                forumName = args.forumName,
-                threadId = args.threadId,
-                postId = args.postId,
-                subPostId = args.subPostId,
-                replyUserId = args.replyUserId,
-                replyUserName = args.replyUserName,
-                replyUserPortrait = args.replyUserPortrait,
-                tbs = args.tbs,
-                isDialog = true
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(DesignTokens.DialogCornerRadius),
+                color = ExtendedTheme.colors.card,
+                elevation = 8.dp,
+            ) {
+                ReplyPageContent(
+                    viewModel = pageViewModel(),
+                    onBack = { dismiss() },
+                    forumId = args.forumId,
+                    forumName = args.forumName,
+                    threadId = args.threadId,
+                    postId = args.postId,
+                    subPostId = args.subPostId,
+                    replyUserId = args.replyUserId,
+                    replyUserName = args.replyUserName,
+                    replyUserPortrait = args.replyUserPortrait,
+                    tbs = args.tbs,
+                    isDialog = true
+                )
+            }
         }
     }
 }
@@ -824,19 +838,30 @@ fun ReplyPage(
     tbs: String? = null,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
-    ReplyPageContent(
-        viewModel = viewModel,
-        onBack = { navigator.navigateUp() },
-        forumId = forumId,
-        forumName = forumName,
-        threadId = threadId,
-        postId = postId,
-        subPostId = subPostId,
-        replyUserId = replyUserId,
-        replyUserName = replyUserName,
-        replyUserPortrait = replyUserPortrait,
-        tbs = tbs
-    )
+    // Floating editor card (§2.5): 24dp horizontal margin, 12dp above keyboard, rounded card
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .padding(horizontal = DesignTokens.DialogHorizontalMargin)
+            .padding(top = 16.dp, bottom = 12.dp)
+            .clip(RoundedCornerShape(DesignTokens.DialogCornerRadius))
+            .background(ExtendedTheme.colors.card),
+    ) {
+        ReplyPageContent(
+            viewModel = viewModel,
+            onBack = { navigator.navigateUp() },
+            forumId = forumId,
+            forumName = forumName,
+            threadId = threadId,
+            postId = postId,
+            subPostId = subPostId,
+            replyUserId = replyUserId,
+            replyUserName = replyUserName,
+            replyUserPortrait = replyUserPortrait,
+            tbs = tbs
+        )
+    }
 }
 
 @Composable
