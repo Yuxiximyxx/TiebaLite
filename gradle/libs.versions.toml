@@ -36,8 +36,6 @@ compose-bom = "2026.05.01"
 miuix = "0.8.8"
 kyant-backdrop = "2.0.1"
 kyant-shapes = "1.2.1"
-haze = "2.0.1"
-navigationevent-compose = "1.0.2"
 compose-destinations = "1.11.9"
 androidx-navigation-compose = "2.9.8"
 
@@ -208,9 +206,6 @@ miuix = { group = "top.yukonga.miuix.kmp", name = "miuix", version.ref = "miuix"
 miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons", version.ref = "miuix" }
 kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "kyant-backdrop" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyant-shapes" }
-haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
-haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
-androidx-navigationevent-compose = { group = "androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent-compose" }
 
 # ButterKnife
 #com-jakewharton-butterknife = { group = "com.jakewharton", name = "butterknife", version = "10.2.3" }

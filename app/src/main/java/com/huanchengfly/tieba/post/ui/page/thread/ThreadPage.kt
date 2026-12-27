@@ -38,12 +38,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
+import com.huanchengfly.tieba.post.ui.miuix.GlassBackButton
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.miuix.liquidGlass
 import com.huanchengfly.tieba.post.ui.miuix.liquidGlassTint
+import com.huanchengfly.tieba.post.ui.page.reply.FloatingGlassReplyOverlay
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenuItem
@@ -1286,7 +1294,42 @@ fun ThreadPage(
         }
     }
 
+    val threadContentBackdrop = rememberLayerBackdrop()
+    val activeThreadBackdrop = if (GlassPrefs.glassEnabled) threadContentBackdrop else null
+    var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
+    val totalFloors = thread?.get { replyNum } ?: 0
+    val onToggleCollect: () -> Unit = {
+        if (isCollected) {
+            val fid = forum?.get { id } ?: forumId
+            val tbs = anti?.get { tbs }
+            if (fid != null) {
+                viewModel.send(ThreadUiIntent.RemoveFavorite(threadId, fid, tbs))
+            }
+        } else {
+            val readItem = lastVisibilityPost
+            if (readItem != null) {
+                viewModel.send(
+                    ThreadUiIntent.AddFavorite(
+                        threadId,
+                        readItem.get { id },
+                        readItem.get { floor },
+                    )
+                )
+            }
+        }
+    }
+
     ProvideNavigator(navigator = navigator) {
+        CompositionLocalProvider(LocalContentBackdrop provides activeThreadBackdrop) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (activeThreadBackdrop != null) Modifier.layerBackdrop(activeThreadBackdrop)
+                            else Modifier,
+                        ),
+                ) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
             isEmpty = isEmpty,
@@ -1316,57 +1359,21 @@ fun ThreadPage(
                 topBar = {
                     TopBar(
                         forum = forum,
+                        totalFloors = totalFloors,
+                        isCollected = isCollected,
+                        backdrop = activeThreadBackdrop,
                         onBack = { navigator.navigateUp() },
                         onForumClick = {
                             val forumName = forum?.get { name }
                             if (forumName != null) navigator.navigate(
-                                ForumPageDestination(
-                                    forumName
-                                )
-                            )
-                        }
-                    )
-                },
-                bottomBar = {
-                    BottomBar(
-                        user = user,
-                        onClickReply = {
-                            navigator.navigate(
-                                ReplyPageDestination(
-                                    forumId = curForumId ?: 0,
-                                    forumName = forum?.get { name }.orEmpty(),
-                                    threadId = threadId,
-                                )
+                                ForumPageDestination(forumName)
                             )
                         },
-                        onAgree = {
-                            val firstPostId =
-                                thread?.get { firstPostId }.takeIf { it != 0L }
-                                    ?: firstPost?.get { id }
-                                    ?: 0L
-                            if (firstPostId != 0L) viewModel.send(
-                                ThreadUiIntent.AgreeThread(
-                                    threadId,
-                                    firstPostId,
-                                    !hasThreadAgreed
-                                )
-                            )
+                        onCollectClick = onToggleCollect,
+                        onMenuClick = {
+                            if (bottomSheetState.isVisible) closeBottomSheet()
+                            else openBottomSheet()
                         },
-                        onClickMore = {
-                            if (bottomSheetState.isVisible) {
-                                closeBottomSheet()
-                            } else {
-                                openBottomSheet()
-                            }
-                        },
-                        hasAgreed = hasThreadAgreed,
-                        agreeNum = threadAgreeNum,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
                     )
                 },
             ) { paddingValues ->
@@ -1877,55 +1884,160 @@ fun ThreadPage(
                 }
             }
         }
+                } // end contentBackdrop recording layer
+
+                // Sibling overlay 1: floating liquid glass reply capsule (§2.4, 整改清单 #3)
+                if (!bottomSheetState.isVisible && replyOverlayArgs == null) {
+                    Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                        BottomBar(
+                            user = user,
+                            onClickReply = {
+                                replyOverlayArgs = ReplyArgs(
+                                    forumId = curForumId ?: 0,
+                                    forumName = forum?.get { name }.orEmpty(),
+                                    threadId = threadId,
+                                )
+                            },
+                            onAgree = {
+                                val firstPostId =
+                                    thread?.get { firstPostId }.takeIf { it != 0L }
+                                        ?: firstPost?.get { id }
+                                        ?: 0L
+                                if (firstPostId != 0L) viewModel.send(
+                                    ThreadUiIntent.AgreeThread(
+                                        threadId,
+                                        firstPostId,
+                                        !hasThreadAgreed
+                                    )
+                                )
+                            },
+                            onClickMore = {
+                                if (bottomSheetState.isVisible) closeBottomSheet()
+                                else openBottomSheet()
+                            },
+                            hasAgreed = hasThreadAgreed,
+                            agreeNum = threadAgreeNum,
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                        )
+                    }
+                }
+
+                // Sibling overlay 2: in-page floating liquid glass reply editor (§2.5, 整改清单 #4)
+                FloatingGlassReplyOverlay(
+                    show = replyOverlayArgs != null,
+                    args = replyOverlayArgs,
+                    backdrop = activeThreadBackdrop,
+                    onDismiss = { replyOverlayArgs = null },
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun TopBar(
     forum: ImmutableHolder<SimpleForum>?,
+    totalFloors: Int,
+    isCollected: Boolean,
+    backdrop: com.kyant.backdrop.backdrops.LayerBackdrop?,
     onBack: () -> Unit,
     onForumClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onCollectClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    TitleCentredToolbar(
-        title = {
-            forum?.let {
-                if (forum.get { name }.isNotBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 48.dp)
-                            .height(IntrinsicSize.Min)
-                            .clip(RoundedCornerShape(100))
-                            .background(ExtendedTheme.colors.chip)
-                            .debounceClickable(onClick = onForumClick)
-                            .padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Avatar(
-                            data = forum.get { avatar },
-                            contentDescription = it.get { name },
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .aspectRatio(1f)
-                        )
-
-                        Text(
-                            text = stringResource(id = R.string.title_forum, it.get { name }),
-                            fontSize = 14.sp,
-                            color = ExtendedTheme.colors.text,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        },
-        navigationIcon = {
-            BackNavigationIcon(onBack)
-        },
+    // Unified thread top bar (§2.4, 整改清单 #2):
+    // Left glass back button (16dp margin) | Center forum avatar + name + "共 N 楼" | Right glass star + menu (8dp gap).
+    Row(
         modifier = modifier
-    )
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(DesignTokens.TopBarHeight)
+            .padding(horizontal = DesignTokens.ContentPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassActionButton(
+            backdrop = backdrop,
+            onClick = onBack,
+        ) {
+            Icon(
+                imageVector = top.yukonga.miuix.kmp.icon.MiuixIcons.Back,
+                contentDescription = "返回",
+                tint = ExtendedTheme.colors.text,
+                modifier = Modifier.size(DesignTokens.TopBarIconSize),
+            )
+        }
+        Spacer(Modifier.width(DesignTokens.ActionButtonGap))
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .debounceClickable(onClick = onForumClick)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (forum != null && forum.get { name }.isNotBlank()) {
+                Avatar(
+                    data = forum.get { avatar },
+                    contentDescription = forum.get { name },
+                    size = 28.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(
+                        text = stringResource(id = R.string.title_forum, forum.get { name }),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ExtendedTheme.colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "共 $totalFloors 楼",
+                        fontSize = 11.sp,
+                        color = ExtendedTheme.colors.textSecondary,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                Text(
+                    text = "共 $totalFloors 楼",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = ExtendedTheme.colors.text,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.width(DesignTokens.ActionButtonGap))
+        GlassActionButton(
+            backdrop = backdrop,
+            onClick = onCollectClick,
+        ) {
+            Icon(
+                imageVector = if (isCollected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = stringResource(id = R.string.title_collect_floor),
+                tint = if (isCollected) ExtendedTheme.colors.primary else ExtendedTheme.colors.text,
+                modifier = Modifier.size(DesignTokens.TopBarIconSize),
+            )
+        }
+        Spacer(Modifier.width(DesignTokens.ActionButtonGap))
+        GlassActionButton(
+            backdrop = backdrop,
+            onClick = onMenuClick,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(id = R.string.btn_more),
+                tint = ExtendedTheme.colors.text,
+                modifier = Modifier.size(DesignTokens.TopBarIconSize),
+            )
+        }
+    }
 }
 
 @Composable

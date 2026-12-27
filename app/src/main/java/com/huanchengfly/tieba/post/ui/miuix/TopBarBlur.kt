@@ -15,20 +15,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -37,20 +38,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun statusBarTopInset(): Dp =
     WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-private fun topBarBlurStyle(surface: Color): HazeBlurStyle = HazeBlurStyle {
-    blurRadius(DesignTokens.TopBarBlurRadius)
-    backgroundColor(surface)
-    colorEffects(
-        listOf(HazeColorEffect.tint(surface.copy(alpha = DesignTokens.TopBarBlurTintAlpha))),
-    )
-}
-
 /**
- * Progressive top bar blur host (§4.6, Haze 2.0.1, MagicCube reference).
- * Layers: content (hazeSource) -> progressive blur band (bandBackdrop) -> topBar overlay.
- * Blur band is NOT a glass layer and does not count toward the 2-layer glass cap.
- * Top bar glass buttons sample [bandBackdrop] via [LocalTopBarBackdrop] so they blend
- * seamlessly with the progressive blur without self-referencing any glass layer.
+ * Progressive top bar blur host (§4.6) powered purely by Kyant `backdrop` (zero haze dependency).
+ * Layers:
+ *  - Content layer recorded into [contentLayerBackdrop] (opaque background + scrolling content).
+ *  - Progressive blur band sampling [contentLayerBackdrop] with blur(24dp) + surface tint,
+ *    masked vertically (1f -> 0f) via Offscreen DstIn so blur fades cleanly to zero at band bottom.
+ *  - Blur band output recorded into [bandBackdrop] and provided via [LocalTopBarBackdrop] so
+ *    top bar glass circle buttons blend seamlessly without self-referencing any glass layer.
  */
 @Composable
 fun TopBarBlurHost(
@@ -59,7 +54,7 @@ fun TopBarBlurHost(
     topBar: @Composable () -> Unit,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
-    val hazeState = remember { HazeState() }
+    val contentLayerBackdrop = rememberLayerBackdrop()
     val bandBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
@@ -74,12 +69,16 @@ fun TopBarBlurHost(
     } else {
         initialTopBarHeight
     }
+    val glassOn = GlassPrefs.glassEnabled
+    val tintColor = backgroundColor.copy(alpha = DesignTokens.TopBarBlurTintAlpha)
+
     CompositionLocalProvider(LocalTopBarBackdrop provides bandBackdrop) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // Content layer (opaque surface + page content) recorded as the sole blur source
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(hazeState),
+                    .layerBackdrop(contentLayerBackdrop),
             ) {
                 Box(
                     modifier = Modifier
@@ -88,23 +87,44 @@ fun TopBarBlurHost(
                 )
                 content(contentTopPadding)
             }
+
+            // Progressive blur band: Kyant backdrop blur(24dp) + surface tint + vertical fade mask
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(barHeight)
                     .layerBackdrop(bandBackdrop)
-                    .hazeBlur(
-                        input = HazeInput.Sources(hazeState),
-                        style = topBarBlurStyle(backgroundColor).then {
-                            progressive(
-                                HazeProgressive.verticalGradient(
-                                    startIntensity = 1f,
-                                    endIntensity = 0f,
-                                ),
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.Black,
+                                0.55f to Color.Black.copy(alpha = 0.72f),
+                                1f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    .then(
+                        if (glassOn) {
+                            Modifier.drawBackdrop(
+                                backdrop = contentLayerBackdrop,
+                                shape = { RectangleShape },
+                                effects = {
+                                    blur(DesignTokens.TopBarBlurRadius.toPx())
+                                },
+                                highlight = { null },
+                                shadow = { null },
+                                onDrawSurface = { drawRect(tintColor) },
                             )
+                        } else {
+                            Modifier.background(backgroundColor.copy(alpha = 0.92f))
                         },
                     ),
             )
+
+            // Top bar overlay (independent glass buttons & title, never recorded into blur source)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

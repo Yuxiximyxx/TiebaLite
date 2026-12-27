@@ -282,9 +282,6 @@ dependencies {
     implementation(libs.miuix.icons)
     implementation(libs.kyant.backdrop)
     implementation(libs.kyant.shapes)
-    implementation(libs.haze)
-    implementation(libs.haze.blur)
-    implementation(libs.androidx.navigationevent.compose)
 
     //implementation(libs.com.jakewharton.butterknife)
     //ksp(libs.com.jakewharton.butterknife.compiler)
