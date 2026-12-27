@@ -950,6 +950,8 @@ fun ForumPage(
     }
 }
 
+}
+
 @Composable
 fun LoadingPlaceholder(
     forumName: String

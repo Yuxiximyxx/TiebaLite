@@ -12,6 +12,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.compose.darken
@@ -475,7 +478,7 @@ fun TiebaLiteTheme(
     val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
 
     val extendedColors = ExtendedColors(
-        theme = if (isDark) ThemeUtil.THEME_AMOLED_DARK else ThemeUtil.THEME_WHITE,
+        theme = if (isDark) ThemeUtil.THEME_AMOLED_DARK else ThemeUtil.THEME_DEFAULT,
         isNightMode = isDark,
         primary = primary,
         onPrimary = Color.White,

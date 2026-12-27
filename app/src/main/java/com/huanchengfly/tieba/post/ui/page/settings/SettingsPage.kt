@@ -1,5 +1,15 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+
+import androidx.compose.runtime.CompositionLocalProvider
+
+import androidx.compose.material.LocalContentColor
+
+import androidx.compose.foundation.layout.width
+
+import androidx.compose.foundation.layout.Spacer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -222,4 +232,15 @@ private fun SettingsDivider() {
                 else Color.Black.copy(alpha = 0.06f),
             ),
     )
+}
+
+/** 设置子页共用行首图标（原 SettingsPage 定义，MIUIX 重写时误删，恢复）。 */
+@Composable
+internal fun LeadingIcon(
+    content: @Composable () -> Unit
+) {
+    CompositionLocalProvider(LocalContentColor provides ExtendedTheme.colors.primary) {
+        content()
+        Spacer(modifier = Modifier.width(56.dp))
+    }
 }

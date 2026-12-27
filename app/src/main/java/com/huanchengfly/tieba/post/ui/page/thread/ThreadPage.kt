@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import top.yukonga.miuix.kmp.icon.extended.Back
+
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
