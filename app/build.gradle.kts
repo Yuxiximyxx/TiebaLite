@@ -1,4 +1,3 @@
-import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
@@ -121,7 +120,7 @@ android {
         metricsDestination.set(layout.buildDirectory.dir("compose_metrics"))
         reportsDestination.set(layout.buildDirectory.dir("compose_metrics"))
 
-        stabilityConfigurationFile.set(rootProject.layout.projectDirectory.file("compose_stability_configuration.txt").asFile)
+        stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability_configuration.txt"))
     }
     packaging {
         resources {
@@ -130,15 +129,6 @@ android {
         }
     }
     namespace = "com.huanchengfly.tieba.post"
-    applicationVariants.configureEach {
-        val variant = this
-        outputs.configureEach {
-            val fileName =
-                "${variant.buildType.name}-${applicationVersionName}(${applicationVersionCode}).apk"
-
-            (this as BaseVariantOutputImpl).outputFileName = fileName
-        }
-    }
 }
 
 kotlin {
