@@ -277,6 +277,12 @@ dependencies {
 
     implementation(libs.com.github.yalantis.ucrop)
 
+    // MIUIX & Liquid Glass (verified coexistence with Compose BOM 2026.05.x)
+    implementation(libs.miuix)
+    implementation(libs.miuix.icons)
+    implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
+
     //implementation(libs.com.jakewharton.butterknife)
     //ksp(libs.com.jakewharton.butterknife.compiler)
 

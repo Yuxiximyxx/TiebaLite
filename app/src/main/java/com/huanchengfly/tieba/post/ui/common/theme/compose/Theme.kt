@@ -1,7 +1,7 @@
 package com.huanchengfly.tieba.post.ui.common.theme.compose
 
 import android.annotation.SuppressLint
-import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.Colors
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.MaterialTheme
@@ -10,19 +10,14 @@ import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import com.huanchengfly.tieba.post.App
-import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.utils.ThemeUtil
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.compose.darken
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 @Stable
 data class ExtendedColors(
@@ -452,36 +447,76 @@ private fun getThemeColorForTheme(theme: String): ExtendedColors {
 fun TiebaLiteTheme(
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val theme by remember { ThemeUtil.themeState }
-    val isDynamicTheme by rememberPreferenceAsState(
-        key = booleanPreferencesKey("useDynamicColorTheme"),
-        defaultValue = false
-    )
-    val isDarkColorPalette by remember {
-        derivedStateOf {
-            ThemeUtil.isNightMode(theme)
-                    || (ThemeUtil.isTranslucentTheme(theme) && theme.contains("light"))
-        }
-    }
-
-    val useDynamicTheme = isDynamicTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    val extendedColors = if (!useDynamicTheme || ThemeUtil.isTranslucentTheme(theme)) {
-        getThemeColorForTheme(theme)
-    } else {
-        getDynamicColor(theme, dynamicTonalPalette(context))
-    }
-
-    val colors = getColorPalette(isDarkColorPalette, extendedColors)
-
-    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
-        MaterialTheme(
-            colors = colors,
-            typography = Typography,
-            shapes = Shapes,
-            content = content
+    // Follow system dark mode automatically; default MIUIX blue primary, neutral surfaces (§2.8, §4.2).
+    val isDark = isSystemInDarkTheme()
+    val miuixScheme = if (isDark) {
+        darkColorScheme(
+            background = DesignTokens.SurfacePageDark,
+            surface = DesignTokens.SurfacePageDark,
+            surfaceContainer = DesignTokens.SurfaceCardDark,
+            surfaceContainerHigh = DesignTokens.SurfaceCardDark,
+            surfaceContainerHighest = Color(0xFF2C2C2E),
         )
+    } else {
+        lightColorScheme(
+            background = DesignTokens.SurfacePageLight,
+            surface = DesignTokens.SurfacePageLight,
+            surfaceContainer = DesignTokens.SurfaceCardLight,
+            surfaceContainerHigh = DesignTokens.SurfaceCardLight,
+            surfaceContainerHighest = Color(0xFFEEEEEE),
+        )
+    }
+
+    val primary = miuixScheme.primary
+    val pageBg = miuixScheme.surface
+    val cardBg = miuixScheme.surfaceContainer
+    val onText = miuixScheme.onSurface
+    val onSecondaryText = miuixScheme.onSurfaceVariantSummary
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+
+    val extendedColors = ExtendedColors(
+        theme = if (isDark) ThemeUtil.THEME_AMOLED_DARK else ThemeUtil.THEME_WHITE,
+        isNightMode = isDark,
+        primary = primary,
+        onPrimary = Color.White,
+        accent = primary,
+        onAccent = Color.White,
+        topBar = pageBg,
+        onTopBar = onText,
+        onTopBarSecondary = onSecondaryText,
+        onTopBarActive = primary,
+        topBarSurface = cardBg,
+        onTopBarSurface = onSecondaryText,
+        bottomBar = cardBg,
+        bottomBarSurface = cardBg,
+        onBottomBarSurface = onSecondaryText,
+        text = onText,
+        textSecondary = onSecondaryText,
+        textDisabled = onSecondaryText.copy(alpha = 0.5f),
+        background = pageBg,
+        chip = if (isDark) Color(0xFF2C2C2E) else Color(0xFFEDEDED),
+        onChip = onSecondaryText,
+        unselected = onSecondaryText,
+        card = cardBg,
+        floorCard = cardBg,
+        divider = dividerColor,
+        shadow = Color.Black.copy(alpha = if (isDark) 0.3f else 0.08f),
+        indicator = primary,
+        windowBackground = pageBg,
+        placeholder = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA),
+    )
+
+    val colors = getColorPalette(isDark, extendedColors)
+
+    MiuixTheme(colors = miuixScheme) {
+        CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
+            MaterialTheme(
+                colors = colors,
+                typography = Typography,
+                shapes = Shapes,
+                content = content
+            )
+        }
     }
 }
 

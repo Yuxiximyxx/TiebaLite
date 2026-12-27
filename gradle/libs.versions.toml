@@ -33,6 +33,9 @@ androidx-media3 = "1.10.1"
 androidx-core = "1.18.0"
 
 compose-bom = "2026.05.01"
+miuix = "0.8.8"
+kyant-backdrop = "2.0.1"
+kyant-shapes = "1.2.1"
 compose-destinations = "1.11.9"
 androidx-navigation-compose = "2.9.8"
 
@@ -197,6 +200,12 @@ com-gyf-immersionbar-immersionbar = { group = "com.gyf.immersionbar", name = "im
 
 # UCrop
 com-github-yalantis-ucrop = { group = "com.github.yalantis", name = "ucrop", version = "2.2.11" }
+
+# MIUIX & Liquid Glass
+miuix = { group = "top.yukonga.miuix.kmp", name = "miuix", version.ref = "miuix" }
+miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons", version.ref = "miuix" }
+kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "kyant-backdrop" }
+kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyant-shapes" }
 
 # ButterKnife
 #com-jakewharton-butterknife = { group = "com.jakewharton", name = "butterknife", version = "10.2.3" }

@@ -101,6 +101,13 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.FloatingFilterChips
+import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.page.reply.FloatingGlassReplyOverlay
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
@@ -251,12 +258,16 @@ private fun ForumHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-//                    Icon(
-//                        imageVector = Icons.Rounded.KeyboardArrowRight,
-//                        contentDescription = null,
-//                        modifier = Modifier.size(16.dp)
-//                    )
                 }
+                // Required forum header subtitle (§2.3): "关注 X · 帖子 Y"
+                Text(
+                    text = "关注 ${forum.member_num.getShortNumString()} · 帖子 ${forum.thread_num.getShortNumString()}",
+                    style = MaterialTheme.typography.caption,
+                    color = ExtendedTheme.colors.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 AnimatedVisibility(visible = forum.is_like == 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         LinearProgressIndicator(
@@ -562,23 +573,34 @@ fun ForumPage(
         }
     }
 
+    var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
+    val forumContentBackdrop = rememberLayerBackdrop()
+    val activeForumBackdrop = if (GlassPrefs.glassEnabled) forumContentBackdrop else null
+
     onGlobalEvent<ForumThreadListUiEvent.AddThread>(
         filter = { it.forumName == forumName },
     ) {
         if (account == null) {
             context.toastShort(R.string.title_not_logged_in)
         } else if (forumInfo != null) {
-            navigator.navigate(
-                ReplyPageDestination(
-                    forumId = forumInfo!!.get { id },
-                    forumName = forumName,
-                    threadId = 0L,
-                )
+            replyOverlayArgs = ReplyArgs(
+                forumId = forumInfo!!.get { id },
+                forumName = forumName,
+                threadId = 0L,
             )
         } else context.toastShort(R.string.toast_add_thread_failed)
     }
 
     ProvideNavigator(navigator = navigator) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (activeForumBackdrop != null) Modifier.layerBackdrop(activeForumBackdrop)
+                        else Modifier,
+                    ),
+            ) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
             isEmpty = forumInfo == null,
@@ -856,164 +878,7 @@ fun ForumPage(
                                 }
                             }
 
-                            val tabTextStyle = MaterialTheme.typography.button.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                letterSpacing = 0.sp
-                            )
-
-                            ScrollableTabRow(
-                                selectedTabIndex = currentPage,
-                                indicator = { tabPositions ->
-                                    PagerTabIndicator(
-                                        pagerState = pagerState,
-                                        tabPositions = tabPositions
-                                    )
-                                },
-                                divider = {},
-                                backgroundColor = Color.Transparent,
-                                contentColor = ExtendedTheme.colors.primary,
-                                edgePadding = 0.dp,
-                                modifier = Modifier
-                                    .wrapContentWidth(align = Alignment.Start)
-                                    .align(Alignment.Start)
-                            ) {
-                                var currentSortType by remember {
-                                    mutableIntStateOf(
-                                        getSortType(
-                                            context,
-                                            forumName
-                                        )
-                                    )
-                                }
-                                TabClickMenu(
-                                    selected = currentPage == 0,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(0)
-                                        }
-                                    },
-                                    text = {
-                                        Text(
-                                            text = stringResource(id = R.string.tab_forum_latest),
-                                            style = tabTextStyle
-                                        )
-                                    },
-                                    menuContent = {
-                                        ListSinglePicker(
-                                            itemTitles = persistentListOf(
-                                                stringResource(id = R.string.title_sort_by_reply),
-                                                stringResource(id = R.string.title_sort_by_send)
-                                            ),
-                                            itemValues = persistentListOf(0, 1),
-                                            selectedPosition = currentSortType,
-                                            onItemSelected = { _, _, value, changed ->
-                                                if (changed) {
-                                                    currentSortType = value
-                                                    coroutineScope.launch {
-                                                        setSortType(context, forumName, value)
-                                                        emitGlobalEvent(
-                                                            ForumThreadListUiEvent.Refresh(
-                                                                currentPage == 1,
-                                                                value
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                                dismiss()
-                                            }
-                                        )
-                                    },
-                                    selectedContentColor = ExtendedTheme.colors.primary,
-                                    unselectedContentColor = ExtendedTheme.colors.textSecondary
-                                )
-                                Tab(
-                                    selected = currentPage == 1,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(1)
-                                        }
-                                    },
-                                    selectedContentColor = ExtendedTheme.colors.primary,
-                                    unselectedContentColor = ExtendedTheme.colors.textSecondary
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .height(48.dp)
-                                            .padding(horizontal = 16.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(id = R.string.tab_forum_good),
-                                            style = tabTextStyle
-                                        )
-                                    }
-                                }
-                                generalTabs.forEach { tab ->
-                                    val tabIndex = 2 + generalTabs.indexOf(tab)
-                                    var currentSortIndex by remember(tab.tabId) {
-                                        mutableIntStateOf(0)
-                                    }
-                                    if (tab.sort_menu.isNotEmpty()) {
-                                        TabClickMenu(
-                                            selected = currentPage == tabIndex,
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(tabIndex)
-                                                }
-                                            },
-                                            text = {
-                                                Text(
-                                                    text = tab.tabName,
-                                                    style = tabTextStyle
-                                                )
-                                            },
-                                            menuContent = {
-                                                ListSinglePicker(
-                                                    itemTitles = tab.sort_menu.map { it.text }.toImmutableList(),
-                                                    itemValues = tab.sort_menu.map { it.source_id }.toImmutableList(),
-                                                    selectedPosition = currentSortIndex,
-                                                    onItemSelected = { position, _, value, changed ->
-                                                        if (changed) {
-                                                            currentSortIndex = position
-                                                            coroutineScope.launch {
-                                                                emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
-                                                            }
-                                                        }
-                                                        dismiss()
-                                                    }
-                                                )
-                                            },
-                                            selectedContentColor = ExtendedTheme.colors.primary,
-                                            unselectedContentColor = ExtendedTheme.colors.textSecondary
-                                        )
-                                    } else {
-                                        Tab(
-                                            selected = currentPage == tabIndex,
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(tabIndex)
-                                                }
-                                            },
-                                            selectedContentColor = ExtendedTheme.colors.primary,
-                                            unselectedContentColor = ExtendedTheme.colors.textSecondary
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .height(48.dp)
-                                                    .padding(horizontal = 16.dp)
-                                            ) {
-                                                Text(
-                                                    text = tab.tabName,
-                                                    style = tabTextStyle
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
+                            // Floating glass filter capsules replace the legacy ScrollableTabRow (§2.3, 整改清单 #1).
                             if (forumInfo != null) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
@@ -1047,6 +912,40 @@ fun ForumPage(
                     }
                 }
             }
+            }
+            // Sibling overlay 1: floating liquid glass filter capsule row (samples forumContentBackdrop, never self-refs)
+            if (forumInfo != null && replyOverlayArgs == null) {
+                val filterLabels = buildList {
+                    add(stringResource(id = R.string.tab_forum_latest))
+                    add(stringResource(id = R.string.tab_forum_good))
+                    generalTabs.forEach { add(it.tabName) }
+                }
+                val selectedFilterLabel = filterLabels.getOrElse(currentPage) { filterLabels.first() }
+                FloatingFilterChips(
+                    backdrop = activeForumBackdrop,
+                    labels = filterLabels,
+                    selectedLabel = selectedFilterLabel,
+                    onSelect = { label ->
+                        val targetIndex = filterLabels.indexOf(label)
+                        if (targetIndex >= 0) {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(targetIndex)
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = DesignTokens.CapsuleRowGap),
+                )
+            }
+            // Sibling overlay 2: in-page floating liquid glass post editor (§2.5, 整改清单 #4)
+            FloatingGlassReplyOverlay(
+                show = replyOverlayArgs != null,
+                args = replyOverlayArgs,
+                backdrop = activeForumBackdrop,
+                onDismiss = { replyOverlayArgs = null },
+            )
         }
     }
 }

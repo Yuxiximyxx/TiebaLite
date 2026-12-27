@@ -24,8 +24,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassDegrade
+import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
+import com.huanchengfly.tieba.post.ui.miuix.liquidGlass
+import com.huanchengfly.tieba.post.ui.miuix.liquidGlassTint
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
@@ -148,6 +169,100 @@ data class ReplyArgs(
     val tbs: String? = null,
 )
 
+/**
+ * In-page floating liquid glass reply/post editor overlay (§2.5 &整改清单 #4).
+ * Renders OUTSIDE the page content recording tree and samples [backdrop] directly
+ * (no cross-window limitation, real Kyant liquid glass, zero self-reference).
+ * Four-sided margin 24dp, full 28dp rounded corners, no-animation scrim,
+ * rises with keyboard with 12dp clearance above IME.
+ */
+@Composable
+fun FloatingGlassReplyOverlay(
+    show: Boolean,
+    args: ReplyArgs?,
+    backdrop: LayerBackdrop?,
+    onDismiss: () -> Unit,
+) {
+    if (show && args != null) {
+        BackHandler(onBack = onDismiss)
+    }
+    val dark = isDarkSurface()
+    val shape = RoundedCornerShape(DesignTokens.DialogCornerRadius)
+    val activeBackdrop = if (GlassPrefs.glassEnabled) backdrop else null
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.30f else 0.14f)
+    val reduceMotion = GlassDegrade.reduceMotion
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
+        if (show && args != null) {
+            // Dimmed scrim with NO animation (§4.7)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(DesignTokens.DialogScrim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+        }
+        AnimatedVisibility(
+            visible = show && args != null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = DesignTokens.DialogHorizontalMargin)
+                .padding(top = 24.dp, bottom = 12.dp),
+            enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.94f),
+            exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.94f),
+        ) {
+            if (args != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 12.dp,
+                            shape = shape,
+                            clip = false,
+                            ambientColor = shadowColor,
+                            spotColor = shadowColor,
+                        )
+                        .then(
+                            if (activeBackdrop != null) {
+                                Modifier
+                                    .liquidGlass(activeBackdrop, shape, liquidGlassTint())
+                                    .border(1.dp, DesignTokens.glassBorder(dark), shape)
+                            } else {
+                                Modifier
+                                    .background(DesignTokens.cardSurface(dark), shape)
+                                    .border(1.dp, DesignTokens.cardBorder(dark), shape)
+                            },
+                        )
+                        .clip(shape),
+                ) {
+                    ReplyPageContent(
+                        viewModel = pageViewModel(key = "reply_${args.forumId}_${args.threadId}_${args.postId}_${args.subPostId}"),
+                        onBack = onDismiss,
+                        forumId = args.forumId,
+                        forumName = args.forumName,
+                        threadId = args.threadId,
+                        postId = args.postId,
+                        subPostId = args.subPostId,
+                        replyUserId = args.replyUserId,
+                        replyUserName = args.replyUserName,
+                        replyUserPortrait = args.replyUserPortrait,
+                        tbs = args.tbs,
+                        isDialog = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ReplyDialog(
     args: ReplyArgs,
@@ -157,26 +272,55 @@ fun ReplyDialog(
         dialogState = state,
         imePadding = false,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-            color = ExtendedTheme.colors.windowBackground,
-            elevation = 0.dp,
+        val fallbackBackdrop = rememberLayerBackdrop()
+        val dark = isDarkSurface()
+        val shape = RoundedCornerShape(DesignTokens.DialogCornerRadius)
+        val activeBackdrop = if (GlassPrefs.glassEnabled) (LocalContentBackdrop.current ?: fallbackBackdrop) else null
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = DesignTokens.DialogHorizontalMargin)
+                .padding(bottom = 12.dp, top = 24.dp),
         ) {
-            ReplyPageContent(
-                viewModel = pageViewModel(),
-                onBack = { dismiss() },
-                forumId = args.forumId,
-                forumName = args.forumName,
-                threadId = args.threadId,
-                postId = args.postId,
-                subPostId = args.subPostId,
-                replyUserId = args.replyUserId,
-                replyUserName = args.replyUserName,
-                replyUserPortrait = args.replyUserPortrait,
-                tbs = args.tbs,
-                isDialog = true
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .layerBackdrop(fallbackBackdrop)
+                    .background(Color.Transparent),
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(12.dp, shape, clip = false)
+                    .then(
+                        if (activeBackdrop != null) {
+                            Modifier
+                                .liquidGlass(activeBackdrop, shape, liquidGlassTint())
+                                .border(1.dp, DesignTokens.glassBorder(dark), shape)
+                        } else {
+                            Modifier
+                                .background(DesignTokens.cardSurface(dark), shape)
+                                .border(1.dp, DesignTokens.cardBorder(dark), shape)
+                        },
+                    )
+                    .clip(shape),
+            ) {
+                ReplyPageContent(
+                    viewModel = pageViewModel(),
+                    onBack = { dismiss() },
+                    forumId = args.forumId,
+                    forumName = args.forumName,
+                    threadId = args.threadId,
+                    postId = args.postId,
+                    subPostId = args.subPostId,
+                    replyUserId = args.replyUserId,
+                    replyUserName = args.replyUserName,
+                    replyUserPortrait = args.replyUserPortrait,
+                    tbs = args.tbs,
+                    isDialog = true
+                )
+            }
         }
     }
 }
@@ -824,19 +968,30 @@ fun ReplyPage(
     tbs: String? = null,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
-    ReplyPageContent(
-        viewModel = viewModel,
-        onBack = { navigator.navigateUp() },
-        forumId = forumId,
-        forumName = forumName,
-        threadId = threadId,
-        postId = postId,
-        subPostId = subPostId,
-        replyUserId = replyUserId,
-        replyUserName = replyUserName,
-        replyUserPortrait = replyUserPortrait,
-        tbs = tbs
-    )
+    // Floating editor card (§2.5): 24dp horizontal margin, 12dp above keyboard, rounded card
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .padding(horizontal = DesignTokens.DialogHorizontalMargin)
+            .padding(top = 16.dp, bottom = 12.dp)
+            .clip(RoundedCornerShape(DesignTokens.DialogCornerRadius))
+            .background(ExtendedTheme.colors.card),
+    ) {
+        ReplyPageContent(
+            viewModel = viewModel,
+            onBack = { navigator.navigateUp() },
+            forumId = forumId,
+            forumName = forumName,
+            threadId = threadId,
+            postId = postId,
+            subPostId = subPostId,
+            replyUserId = replyUserId,
+            replyUserName = replyUserName,
+            replyUserPortrait = replyUserPortrait,
+            tbs = tbs
+        )
+    }
 }
 
 @Composable

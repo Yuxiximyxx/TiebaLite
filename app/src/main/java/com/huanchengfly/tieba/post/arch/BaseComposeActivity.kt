@@ -1,10 +1,12 @@
 package com.huanchengfly.tieba.post.arch
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,8 +25,9 @@ import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.calculateWindowSizeClass
+import com.huanchengfly.tieba.post.ui.miuix.GlassDegrade
+import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccountProvider
-import com.huanchengfly.tieba.post.utils.ThemeUtil
 
 abstract class BaseComposeActivityWithParcelable<DATA : Parcelable> : BaseComposeActivityWithData<DATA>() {
     abstract val dataExtraKey: String
@@ -63,24 +66,32 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        GlassPrefs.init(this)
+        GlassDegrade.refresh(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         setContent {
             TiebaLiteTheme {
                 val systemUIBarsTweaker = rememberSystemUIBarsTweaker()
+                val isDark = isSystemInDarkTheme()
                 SideEffect {
-                    val statusBarDarkIcons = ThemeUtil.isStatusBarFontDark()
-                    val navigationBarDarkIcons = ThemeUtil.isNavigationBarFontDark()
+                    val darkIcons = !isDark
+                    val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+                    insetsController.isAppearanceLightStatusBars = darkIcons
+                    insetsController.isAppearanceLightNavigationBars = darkIcons
 
                     systemUIBarsTweaker.tweakStatusBarStyle(
                         SystemBarStyle(
                             color = Color.Transparent,
-                            darkIcons = statusBarDarkIcons
+                            darkIcons = darkIcons
                         )
                     )
                     systemUIBarsTweaker.tweakNavigationBarStyle(
                         SystemBarStyle(
                             color = Color.Transparent,
-                            darkIcons = navigationBarDarkIcons
+                            darkIcons = darkIcons
                         )
                     )
                 }
@@ -98,6 +109,11 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        GlassDegrade.refresh(this)
     }
 
     /**
