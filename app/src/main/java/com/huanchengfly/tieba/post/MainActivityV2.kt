@@ -21,11 +21,24 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassDialogHost
+import com.huanchengfly.tieba.post.ui.miuix.GlassHelpHost
+import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.miuix.GlassToastHost
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -507,17 +520,46 @@ class MainActivityV2 : BaseComposeActivity() {
                     LocalNavController provides navController,
                     LocalDestination provides currentDestination,
                 ) {
-                    ModalBottomSheetLayout(
-                        bottomSheetNavigator = navigator,
-                        sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-                        sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
-                        scrimColor = Color.Black.copy(alpha = 0.32f),
-                    ) {
-                        DestinationsNavHost(
-                            navController = navController,
-                            navGraph = NavGraphs.root,
-                            engine = engine,
+                    val rootBgBackdrop = rememberLayerBackdrop()
+                    val activeRootBackdrop = if (GlassPrefs.glassEnabled) rootBgBackdrop else null
+                    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val toastBottom = navBottom + if (GlassPrefs.floatingDockEnabled) {
+                        DesignTokens.FloatingDockBottomPadding
+                    } else {
+                        DesignTokens.StandardNavBarBottomPadding
+                    }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Flat solid background layer for Activity-root glass overlays (no nested layerBackdrop)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (activeRootBackdrop != null) Modifier.layerBackdrop(activeRootBackdrop)
+                                    else Modifier,
+                                )
+                                .background(MiuixTheme.colorScheme.surface),
                         )
+                        ModalBottomSheetLayout(
+                            bottomSheetNavigator = navigator,
+                            sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                            sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
+                            scrimColor = Color.Black.copy(alpha = 0.32f),
+                        ) {
+                            DestinationsNavHost(
+                                navController = navController,
+                                navGraph = NavGraphs.root,
+                                engine = engine,
+                            )
+                        }
+                        // Activity-root hosts so ?, dialogs, and toasts always float centered above ANY route
+                        GlassToastHost(
+                            backdrop = activeRootBackdrop,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = toastBottom),
+                        )
+                        GlassHelpHost(backdrop = activeRootBackdrop)
+                        GlassDialogHost(backdrop = activeRootBackdrop)
                     }
                 }
 

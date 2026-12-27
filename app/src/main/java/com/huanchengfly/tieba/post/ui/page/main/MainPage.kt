@@ -222,15 +222,7 @@ fun MainPage(
                 }
             }
 
-            // Layer 3: Sibling overlays (sample contentBackdrop, never dock)
-            GlassToastHost(
-                backdrop = activeContentBackdrop,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = toastBottom),
-            )
-            GlassHelpHost(backdrop = activeContentBackdrop)
-            GlassDialogHost(backdrop = activeContentBackdrop)
+            // Layer 3: Toast/Help/Dialog hosts are mounted at Activity root (MainActivityV2)
         }
     }
 

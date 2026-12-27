@@ -36,8 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,23 +67,17 @@ import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import kotlinx.collections.immutable.persistentListOf
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 首页 (§2.2 & §4.4):
+ * 首页:
  * - Top-left large title: app name 40sp Bold, NO English eyebrow.
- * - Top-right single glass circular button: Search (aligned decision).
- * - Exactly 3 grouped solid Miuix cards:
- *   1. 最近逛过的吧
- *   2. 关注的吧
- *   3. 一键签到
- * - No recommendation feed anywhere.
+ * - Top-right two glass circular buttons (8dp gap): 一键签到 (left) + 搜索 (right).
+ * - Content cards: 最近逛过的吧 / 关注的吧 (no separate sign-in section card).
  */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -131,7 +127,6 @@ fun HomePage(
         onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) },
     )
     val allForums = remember(topForums, forums) { topForums + forums }
-    val signedCount = remember(allForums) { allForums.count { it.isSign } }
 
     TopBarBlurHost(
         backgroundColor = MiuixTheme.colorScheme.surface,
@@ -151,6 +146,26 @@ fun HomePage(
                     color = MiuixTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
+                // 一键签到玻璃圆钮（位于搜索钮左侧，间距 8dp）
+                GlassActionButton(
+                    backdrop = topBarGlassBackdrop(),
+                    onClick = {
+                        if (isLoggedIn) {
+                            TiebaUtil.startSign(context)
+                        } else {
+                            navigator.navigate(LoginPageDestination)
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                        contentDescription = stringResource(id = R.string.title_oksign),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(DesignTokens.TopBarIconSize),
+                    )
+                }
+                Spacer(Modifier.width(DesignTokens.ActionButtonGap))
+                // 搜索玻璃圆钮
                 GlassActionButton(
                     backdrop = topBarGlassBackdrop(),
                     onClick = { navigator.navigate(SearchPageDestination) },
@@ -343,53 +358,6 @@ fun HomePage(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                // ── Card 3: 一键签到 ────────────────────────────────────────────
-                Column {
-                    SectionTitle(
-                        text = "一键签到",
-                        insideMargin = PaddingValues(top = 8.dp, bottom = DesignTokens.GroupTitleBottomPadding),
-                    )
-                    MiuixGroupCard(innerPadding = PaddingValues(DesignTokens.CardInnerPadding)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isLoggedIn) {
-                                        "今日已签 $signedCount / ${allForums.size}"
-                                    } else {
-                                        "登录后可一键签到"
-                                    },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "批量签到全部关注的贴吧",
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            TextButton(
-                                text = "签到",
-                                onClick = {
-                                    if (isLoggedIn) {
-                                        TiebaUtil.startSign(context)
-                                    } else {
-                                        navigator.navigate(LoginPageDestination)
-                                    }
-                                },
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
-                                cornerRadius = DesignTokens.DialogButtonCornerRadius,
-                                minHeight = DesignTokens.PrimaryButtonHeight,
-                            )
                         }
                     }
                 }

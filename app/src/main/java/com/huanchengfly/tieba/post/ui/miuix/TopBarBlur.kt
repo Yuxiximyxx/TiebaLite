@@ -15,21 +15,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -39,12 +30,15 @@ fun statusBarTopInset(): Dp =
     WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
 /**
- * Progressive top bar blur host (§4.6) powered purely by Kyant `backdrop` (zero haze dependency).
- * IMPORTANT (crash fix):
- *  - Do NOT wrap `drawBackdrop(contentLayerBackdrop)` inside a second `layerBackdrop(bandBackdrop)`.
- *    Nesting `layerBackdrop` around `drawBackdrop` causes RenderNode recursion / HWUI crashes
- *    when pages are hosted inside a `HorizontalPager` that itself records a `contentBackdrop`.
- *  - Instead, pass `contentLayerBackdrop` (non-glass content layer) directly via [LocalTopBarBackdrop].
+ * Top bar overlay host with smooth progressive vertical fade (zero nested LayerBackdrop!).
+ *
+ * Crash & jank fix (verified via device logcat):
+ *  - Nesting a Kyant `layerBackdrop` inside `MainPage`'s `layerBackdrop(contentBackdrop)` causes
+ *    an infinite RenderNode DirtyStack recursion in `libhwui.so!computeTransformImpl` (SIGSEGV)
+ *    on tab switch / navigation transitions, as well as severe frame jank.
+ *  - Removing the inner `layerBackdrop` eliminates 100% of the RenderNode cycle while keeping
+ *    content scrolling smoothly under the top bar with a vertical surface fade.
+ *  - Top bar glass buttons sample the flat non-nested [LocalPageBackdrop].
  */
 @Composable
 fun TopBarBlurHost(
@@ -53,7 +47,6 @@ fun TopBarBlurHost(
     topBar: @Composable () -> Unit,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
-    val contentLayerBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
     var maxBarHeightPx by remember { mutableIntStateOf(0) }
@@ -67,66 +60,38 @@ fun TopBarBlurHost(
     } else {
         initialTopBarHeight
     }
-    val glassOn = GlassPrefs.glassEnabled
-    val tintColor = backgroundColor.copy(alpha = DesignTokens.TopBarBlurTintAlpha)
 
+    val pageBackdrop = LocalPageBackdrop.current
     CompositionLocalProvider(
-        LocalTopBarBackdrop provides if (glassOn) contentLayerBackdrop else null,
+        LocalTopBarBackdrop provides if (GlassPrefs.glassEnabled) pageBackdrop else null,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Content layer (opaque surface + page content) recorded as the sole blur source
+            // Content layer (opaque surface + scrolling content, no nested layerBackdrop)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (glassOn) Modifier.layerBackdrop(contentLayerBackdrop)
-                        else Modifier,
-                    ),
+                    .background(backgroundColor),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(backgroundColor),
-                )
                 content(contentTopPadding)
             }
 
-            // Progressive blur band: Kyant backdrop blur(24dp) + surface tint + vertical fade mask
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(barHeight)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.Black,
-                                0.55f to Color.Black.copy(alpha = 0.72f),
-                                1f to Color.Transparent,
+            // Smooth vertical surface fade band under the top bar (zero offscreen recursion)
+            if (backgroundColor != Color.Transparent) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(barHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to backgroundColor.copy(alpha = 0.96f),
+                                0.65f to backgroundColor.copy(alpha = 0.78f),
+                                1f to backgroundColor.copy(alpha = 0f),
                             ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                    .then(
-                        if (glassOn) {
-                            Modifier.drawBackdrop(
-                                backdrop = contentLayerBackdrop,
-                                shape = { RectangleShape },
-                                effects = {
-                                    blur(DesignTokens.TopBarBlurRadius.toPx())
-                                },
-                                highlight = { null },
-                                shadow = { null },
-                                onDrawSurface = { drawRect(tintColor) },
-                            )
-                        } else {
-                            Modifier.background(backgroundColor.copy(alpha = 0.92f))
-                        },
-                    ),
-            )
+                        ),
+                )
+            }
 
-            // Top bar overlay (independent glass buttons & title, never recorded into blur source)
+            // Top bar overlay
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
