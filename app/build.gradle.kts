@@ -36,9 +36,6 @@ val isPerVersion = appProperties.getProperty("isPreRelease").toBoolean()
 if (isPerVersion) {
     applicationVersionName += "-${appProperties.getProperty("preReleaseName")}.${appProperties.getProperty("preReleaseVer")}"
 }
-if (!isSelfBuild && !sha.isNullOrEmpty()) {
-    applicationVersionName += "+${sha.substring(0, 7)}"
-}
 
 wire {
     sourcePath {
