@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.ui.page.main.notifications
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,26 +10,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.ui.miuix.FilterChip
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
-import com.huanchengfly.tieba.post.ui.miuix.TopBarBlurHost
 import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
-import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
@@ -59,9 +56,8 @@ fun NotificationsPage(
         ) { topPadding ->
             NotificationsContent(
                 initialTab = initialTab,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topPadding),
+                topPadding = topPadding,
+                bottomPadding = 0.dp,
             )
         }
     }
@@ -71,6 +67,7 @@ fun NotificationsPage(
 @Composable
 fun NotificationsPage(
     initialTab: Int = 0,
+    topPadding: Dp = statusBarTopInset() + 68.dp,
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = navBottom + if (GlassPrefs.floatingDockEnabled) {
@@ -79,40 +76,19 @@ fun NotificationsPage(
         DesignTokens.StandardNavBarBottomPadding
     }
 
-    TopBarBlurHost(
-        backgroundColor = MiuixTheme.colorScheme.surface,
-        initialTopBarHeight = statusBarTopInset() + 68.dp,
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = DesignTokens.ContentPadding, vertical = 10.dp),
-            ) {
-                Text(
-                    text = "消息",
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.onBackground,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
-            }
-        },
-    ) { topPadding ->
-        NotificationsContent(
-            initialTab = initialTab,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = topPadding, bottom = bottomPadding),
-        )
-    }
+    NotificationsContent(
+        initialTab = initialTab,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NotificationsContent(
     initialTab: Int,
-    modifier: Modifier = Modifier,
+    topPadding: Dp,
+    bottomPadding: Dp,
 ) {
     val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
         stringResource(id = R.string.title_reply_me) to {
@@ -125,17 +101,18 @@ private fun NotificationsContent(
     val pagerState = rememberPagerState(initialPage = initialTab) { pages.size }
     val coroutineScope = rememberCoroutineScope()
 
-    Column(modifier = modifier) {
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DesignTokens.ContentPadding, vertical = 8.dp),
+                .padding(top = topPadding, bottom = 8.dp)
+                .padding(horizontal = DesignTokens.ContentPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             pages.forEachIndexed { index, (label, _) ->
                 val selected = pagerState.currentPage == index
                 FilterChip(
-                    backdrop = topBarGlassBackdrop(),
+                    backdrop = LocalPageBackdrop.current,
                     selected = selected,
                     onClick = {
                         coroutineScope.launch { pagerState.animateScrollToPage(index) }
@@ -154,7 +131,9 @@ private fun NotificationsContent(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .padding(bottom = bottomPadding),
+            beyondViewportPageCount = 0,
         ) { index ->
             pages[index].second()
         }

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.api.ClientVersion
@@ -80,6 +81,7 @@ fun UserPage(
     viewModel: UserViewModel = pageViewModel<UserUiIntent, UserViewModel>(
         listOf(UserUiIntent.Refresh),
     ),
+    topPadding: Dp = statusBarTopInset() + 68.dp,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -97,34 +99,14 @@ fun UserPage(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        TopBarBlurHost(
-            backgroundColor = MiuixTheme.colorScheme.surface,
-            initialTopBarHeight = statusBarTopInset() + 68.dp,
-            topBar = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = DesignTokens.ContentPadding, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = "我的",
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onBackground,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
-                }
-            },
-        ) { topPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = topPadding, bottom = bottomPadding)
-                    .padding(horizontal = DesignTokens.ContentPadding),
-                verticalArrangement = Arrangement.spacedBy(DesignTokens.CardGap),
-            ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding, bottom = bottomPadding)
+                .padding(horizontal = DesignTokens.ContentPadding),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.CardGap),
+        ) {
                 // ── Account Card ────────────────────────────────────────────────
                 MiuixGroupCard {
                     Row(
@@ -277,7 +259,6 @@ fun UserPage(
                         }
                     }
                 }
-            }
         }
 
         GlassConfirmDialog(

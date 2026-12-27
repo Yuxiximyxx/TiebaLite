@@ -913,6 +913,7 @@ fun ForumPage(
                 }
             }
             }
+            } // close Box(layerBackdrop(activeForumBackdrop)) so sibling overlays NEVER self-reference
             // Sibling overlay 1: floating liquid glass filter capsule row (samples forumContentBackdrop, never self-refs)
             if (forumInfo != null && replyOverlayArgs == null) {
                 val latestLabel = stringResource(id = R.string.tab_forum_latest)
@@ -953,8 +954,6 @@ fun ForumPage(
             )
         }
     }
-}
-
 }
 
 @Composable

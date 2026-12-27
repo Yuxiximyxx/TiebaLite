@@ -11,17 +11,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -31,9 +30,8 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.ui.miuix.FilterChip
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
-import com.huanchengfly.tieba.post.ui.miuix.TopBarBlurHost
+import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
-import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernPage
 import com.huanchengfly.tieba.post.ui.page.main.explore.hot.HotPage
 import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.PersonalizedPage
@@ -49,11 +47,15 @@ private data class ExploreTabItem(
 )
 
 /**
- * 动态 tab: restores all 3 original sub-tabs (关注 / 推荐 / 热门) with glass FilterChip selector.
+ * 动态 tab: restores all 3 original sub-tabs (关注 / 推荐 / 热门).
+ * Content sits inside MainPage's contentBackdrop so scrolling passes cleanly underneath
+ * MainPage's sibling 24dp progressive top bar blur band!
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ExplorePage() {
+fun ExplorePage(
+    topPadding: Dp = statusBarTopInset() + 68.dp,
+) {
     val account = LocalAccount.current
     val loggedIn = remember(account) { account != null }
     val concernLabel = stringResource(id = R.string.title_concern)
@@ -84,41 +86,20 @@ fun ExplorePage() {
         DesignTokens.StandardNavBarBottomPadding
     }
 
-    TopBarBlurHost(
-        backgroundColor = MiuixTheme.colorScheme.surface,
-        initialTopBarHeight = statusBarTopInset() + 68.dp,
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = DesignTokens.ContentPadding, vertical = 10.dp),
-            ) {
-                Text(
-                    text = "动态",
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.onBackground,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
-            }
-        },
-    ) { topPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = topPadding, bottom = bottomPadding),
-        ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Full-bleed pager so feed items scroll right under MainPage's progressive blur band
+        Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = DesignTokens.ContentPadding, vertical = 8.dp),
+                    .padding(top = topPadding, bottom = 8.dp)
+                    .padding(horizontal = DesignTokens.ContentPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 pages.forEachIndexed { index, item ->
                     val selected = pagerState.currentPage == index
                     FilterChip(
-                        backdrop = topBarGlassBackdrop(),
+                        backdrop = LocalPageBackdrop.current,
                         selected = selected,
                         onClick = {
                             coroutineScope.launch {
@@ -143,7 +124,8 @@ fun ExplorePage() {
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .padding(bottom = bottomPadding),
                 beyondViewportPageCount = 0,
             ) { index ->
                 pages[index].content()

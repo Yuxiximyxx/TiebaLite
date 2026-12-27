@@ -1296,7 +1296,9 @@ fun ThreadPage(
         }
     }
 
+    val threadPageBackdrop = rememberLayerBackdrop()
     val threadContentBackdrop = rememberLayerBackdrop()
+    val activeThreadPageBackdrop = if (GlassPrefs.glassEnabled) threadPageBackdrop else null
     val activeThreadBackdrop = if (GlassPrefs.glassEnabled) threadContentBackdrop else null
     var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
     val totalFloors = thread?.get { replyNum } ?: 0
@@ -1324,6 +1326,16 @@ fun ThreadPage(
     ProvideNavigator(navigator = navigator) {
         CompositionLocalProvider(LocalContentBackdrop provides activeThreadBackdrop) {
             Box(modifier = Modifier.fillMaxSize()) {
+                // Flat background backdrop for TopBar glass buttons inside content subtree (zero self-ref!)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (activeThreadPageBackdrop != null) Modifier.layerBackdrop(activeThreadPageBackdrop)
+                            else Modifier,
+                        )
+                        .background(ExtendedTheme.colors.background),
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1363,7 +1375,7 @@ fun ThreadPage(
                         forum = forum,
                         totalFloors = totalFloors,
                         isCollected = isCollected,
-                        backdrop = activeThreadBackdrop,
+                        backdrop = activeThreadPageBackdrop,
                         onBack = { navigator.navigateUp() },
                         onForumClick = {
                             val forumName = forum?.get { name }

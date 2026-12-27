@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -83,6 +84,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun HomePage(
     viewModel: HomeViewModel = pageViewModel(),
+    topPadding: Dp = statusBarTopInset() + 68.dp,
 ) {
     val account = LocalAccount.current
     val context = LocalContext.current
@@ -128,71 +130,19 @@ fun HomePage(
     )
     val allForums = remember(topForums, forums) { topForums + forums }
 
-    TopBarBlurHost(
-        backgroundColor = MiuixTheme.colorScheme.surface,
-        initialTopBarHeight = statusBarTopInset() + 68.dp,
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = DesignTokens.ContentPadding, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(id = R.string.app_name),
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f),
-                )
-                // 一键签到玻璃圆钮（位于搜索钮左侧，间距 8dp）
-                GlassActionButton(
-                    backdrop = topBarGlassBackdrop(),
-                    onClick = {
-                        if (isLoggedIn) {
-                            TiebaUtil.startSign(context)
-                        } else {
-                            navigator.navigate(LoginPageDestination)
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                        contentDescription = stringResource(id = R.string.title_oksign),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(DesignTokens.TopBarIconSize),
-                    )
-                }
-                Spacer(Modifier.width(DesignTokens.ActionButtonGap))
-                // 搜索玻璃圆钮
-                GlassActionButton(
-                    backdrop = topBarGlassBackdrop(),
-                    onClick = { navigator.navigate(SearchPageDestination) },
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Search,
-                        contentDescription = stringResource(id = R.string.title_search),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(DesignTokens.TopBarIconSize),
-                    )
-                }
-            }
-        },
-    ) { topPadding ->
-        Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pullRefresh(pullRefreshState),
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .pullRefresh(pullRefreshState),
+                .verticalScroll(rememberScrollState())
+                .padding(top = topPadding, bottom = bottomPadding)
+                .padding(horizontal = DesignTokens.ContentPadding),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.CardGap),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = topPadding, bottom = bottomPadding)
-                    .padding(horizontal = DesignTokens.ContentPadding),
-                verticalArrangement = Arrangement.spacedBy(DesignTokens.CardGap),
-            ) {
                 // ── Card 1: 最近逛过的吧 ────────────────────────────────────────
                 Column {
                     SectionTitle(
@@ -363,15 +313,14 @@ fun HomePage(
                 }
             }
 
-            PullRefreshIndicator(
-                refreshing = isLoading,
-                state = pullRefreshState,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topPadding),
-                backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
-                contentColor = MiuixTheme.colorScheme.primary,
-            )
-        }
+        PullRefreshIndicator(
+            refreshing = isLoading,
+            state = pullRefreshState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
+            backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
+            contentColor = MiuixTheme.colorScheme.primary,
+        )
     }
 }

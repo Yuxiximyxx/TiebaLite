@@ -33,8 +33,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.ui.miuix.GlassDialogHost
+import com.huanchengfly.tieba.post.ui.miuix.GlassDialogRegistry
+import com.huanchengfly.tieba.post.ui.miuix.GlassHelp
 import com.huanchengfly.tieba.post.ui.miuix.GlassHelpHost
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.miuix.GlassToast
 import com.huanchengfly.tieba.post.ui.miuix.GlassToastHost
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -520,8 +523,13 @@ class MainActivityV2 : BaseComposeActivity() {
                     LocalNavController provides navController,
                     LocalDestination provides currentDestination,
                 ) {
-                    val rootBgBackdrop = rememberLayerBackdrop()
-                    val activeRootBackdrop = if (GlassPrefs.glassEnabled) rootBgBackdrop else null
+                    val rootContentBackdrop = rememberLayerBackdrop()
+                    val rootModalActive = GlassHelp.current != null ||
+                        GlassDialogRegistry.current != null ||
+                        GlassToast.current != null
+                    val activeRootBackdrop = if (GlassPrefs.glassEnabled && rootModalActive) {
+                        rootContentBackdrop
+                    } else null
                     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val toastBottom = navBottom + if (GlassPrefs.floatingDockEnabled) {
                         DesignTokens.FloatingDockBottomPadding
@@ -529,7 +537,8 @@ class MainActivityV2 : BaseComposeActivity() {
                         DesignTokens.StandardNavBarBottomPadding
                     }
                     Box(modifier = Modifier.fillMaxSize()) {
-                        // Flat solid background layer for Activity-root glass overlays (no nested layerBackdrop)
+                        // Record live screen content ONLY when a root glass modal/toast is active
+                        // so dialogs refract real page content behind them with zero nested backdrop overhead.
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -538,20 +547,21 @@ class MainActivityV2 : BaseComposeActivity() {
                                     else Modifier,
                                 )
                                 .background(MiuixTheme.colorScheme.surface),
-                        )
-                        ModalBottomSheetLayout(
-                            bottomSheetNavigator = navigator,
-                            sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-                            sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
-                            scrimColor = Color.Black.copy(alpha = 0.32f),
                         ) {
-                            DestinationsNavHost(
-                                navController = navController,
-                                navGraph = NavGraphs.root,
-                                engine = engine,
-                            )
+                            ModalBottomSheetLayout(
+                                bottomSheetNavigator = navigator,
+                                sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                                sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
+                                scrimColor = Color.Black.copy(alpha = 0.32f),
+                            ) {
+                                DestinationsNavHost(
+                                    navController = navController,
+                                    navGraph = NavGraphs.root,
+                                    engine = engine,
+                                )
+                            }
                         }
-                        // Activity-root hosts so ?, dialogs, and toasts always float centered above ANY route
+                        // Activity-root hosts so ?, dialogs, and toasts always refract real content above ANY route
                         GlassToastHost(
                             backdrop = activeRootBackdrop,
                             modifier = Modifier
