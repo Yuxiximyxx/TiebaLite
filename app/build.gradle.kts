@@ -172,6 +172,8 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // backdrop/miuix 带 Kotlin 2.4 metadata，Hilt 2.58 自带 reader 只支持到 2.3，补新版 reader
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
     implementation(libs.androidx.hilt.navigation.compose)
     ksp(libs.androidx.hilt.compiler)
 
