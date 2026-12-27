@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.user
 
+import androidx.compose.material.ExperimentalMaterialApi
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +74,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * - Grouped "设置" & "关于" navigation rows (no settings scattered here).
  * - Danger action "退出登录" at bottom (solid card, red text, opens GlassConfirmDialog).
  */
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun UserPage(
     viewModel: UserViewModel = pageViewModel<UserUiIntent, UserViewModel>(
