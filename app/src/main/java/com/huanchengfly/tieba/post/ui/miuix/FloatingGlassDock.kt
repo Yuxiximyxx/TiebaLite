@@ -174,12 +174,11 @@ fun FloatingGlassDock(
             is DockGestureIntent.ReleaseSelect -> {
                 val wasCurrent = intent.index == currentIndex
                 currentIndex = intent.index
-                dampedDragAnimation.animateToValue(intent.index.toFloat())
                 animationScope.launch {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
-                dampedDragAnimation.release()
                 if (wasCurrent) {
+                    dampedDragAnimation.animateToValue(intent.index.toFloat())
                     onReselectState.value(intent.index)
                 }
             }
@@ -196,6 +195,7 @@ fun FloatingGlassDock(
     LaunchedEffect(selectedIndex) {
         if (currentIndex != selectedIndex) {
             currentIndex = selectedIndex
+            dampedDragAnimation.animateToValue(selectedIndex.toFloat())
         }
     }
     LaunchedEffect(dampedDragAnimation) {

@@ -40,12 +40,11 @@ fun statusBarTopInset(): Dp =
 
 /**
  * Progressive top bar blur host (§4.6) powered purely by Kyant `backdrop` (zero haze dependency).
- * Layers:
- *  - Content layer recorded into [contentLayerBackdrop] (opaque background + scrolling content).
- *  - Progressive blur band sampling [contentLayerBackdrop] with blur(24dp) + surface tint,
- *    masked vertically (1f -> 0f) via Offscreen DstIn so blur fades cleanly to zero at band bottom.
- *  - Blur band output recorded into [bandBackdrop] and provided via [LocalTopBarBackdrop] so
- *    top bar glass circle buttons blend seamlessly without self-referencing any glass layer.
+ * IMPORTANT (crash fix):
+ *  - Do NOT wrap `drawBackdrop(contentLayerBackdrop)` inside a second `layerBackdrop(bandBackdrop)`.
+ *    Nesting `layerBackdrop` around `drawBackdrop` causes RenderNode recursion / HWUI crashes
+ *    when pages are hosted inside a `HorizontalPager` that itself records a `contentBackdrop`.
+ *  - Instead, pass `contentLayerBackdrop` (non-glass content layer) directly via [LocalTopBarBackdrop].
  */
 @Composable
 fun TopBarBlurHost(
@@ -55,7 +54,6 @@ fun TopBarBlurHost(
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     val contentLayerBackdrop = rememberLayerBackdrop()
-    val bandBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
     var maxBarHeightPx by remember { mutableIntStateOf(0) }
@@ -72,13 +70,18 @@ fun TopBarBlurHost(
     val glassOn = GlassPrefs.glassEnabled
     val tintColor = backgroundColor.copy(alpha = DesignTokens.TopBarBlurTintAlpha)
 
-    CompositionLocalProvider(LocalTopBarBackdrop provides bandBackdrop) {
+    CompositionLocalProvider(
+        LocalTopBarBackdrop provides if (glassOn) contentLayerBackdrop else null,
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Content layer (opaque surface + page content) recorded as the sole blur source
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(contentLayerBackdrop),
+                    .then(
+                        if (glassOn) Modifier.layerBackdrop(contentLayerBackdrop)
+                        else Modifier,
+                    ),
             ) {
                 Box(
                     modifier = Modifier
@@ -93,7 +96,6 @@ fun TopBarBlurHost(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .layerBackdrop(bandBackdrop)
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()

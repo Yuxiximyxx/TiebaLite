@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,12 +103,14 @@ fun MainPage(
     }
 
     // Frozen 4 tabs (§2.1): 首页 / 动态 / 消息 / 我的
-    val tabItems = listOf(
-        DockTabItem(id = "home", label = "首页", icon = MiuixIcons.All),
-        DockTabItem(id = "explore", label = "动态", icon = MiuixIcons.GridView),
-        DockTabItem(id = "notification", label = "消息", icon = MiuixIcons.Info, badgeCount = messageCount),
-        DockTabItem(id = "user", label = "我的", icon = MiuixIcons.Contacts),
-    )
+    val tabItems = remember(messageCount) {
+        listOf(
+            DockTabItem(id = "home", label = "首页", icon = MiuixIcons.All),
+            DockTabItem(id = "explore", label = "动态", icon = MiuixIcons.GridView),
+            DockTabItem(id = "notification", label = "消息", icon = MiuixIcons.Info, badgeCount = messageCount),
+            DockTabItem(id = "user", label = "我的", icon = MiuixIcons.Contacts),
+        )
+    }
 
     val pagerState = rememberPagerState(initialPage = 0) { tabItems.size }
     val coroutineScope = rememberCoroutineScope()
@@ -161,7 +164,7 @@ fun MainPage(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
                         userScrollEnabled = false,
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = 0,
                     ) { page ->
                         when (page) {
                             0 -> HomePage(viewModel = homeViewModel)

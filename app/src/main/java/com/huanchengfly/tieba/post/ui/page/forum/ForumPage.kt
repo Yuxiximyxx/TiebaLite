@@ -915,19 +915,24 @@ fun ForumPage(
             }
             // Sibling overlay 1: floating liquid glass filter capsule row (samples forumContentBackdrop, never self-refs)
             if (forumInfo != null && replyOverlayArgs == null) {
-                val filterLabels = buildList {
-                    add(stringResource(id = R.string.tab_forum_latest))
-                    add(stringResource(id = R.string.tab_forum_good))
-                    generalTabs.forEach { add(it.tabName) }
+                val latestLabel = stringResource(id = R.string.tab_forum_latest)
+                val goodLabel = stringResource(id = R.string.tab_forum_good)
+                val filterLabels = remember(generalTabs, latestLabel, goodLabel) {
+                    buildList {
+                        add(latestLabel)
+                        add(goodLabel)
+                        generalTabs.forEach { add(it.tabName) }
+                    }
                 }
-                val selectedFilterLabel = filterLabels.getOrElse(currentPage) { filterLabels.first() }
+                val safeIndex = currentPage.coerceIn(0, (filterLabels.size - 1).coerceAtLeast(0))
+                val selectedFilterLabel = filterLabels[safeIndex]
                 FloatingFilterChips(
                     backdrop = activeForumBackdrop,
                     labels = filterLabels,
                     selectedLabel = selectedFilterLabel,
                     onSelect = { label ->
                         val targetIndex = filterLabels.indexOf(label)
-                        if (targetIndex >= 0) {
+                        if (targetIndex in 0 until pagerState.pageCount) {
                             coroutineScope.launch {
                                 pagerState.animateScrollToPage(targetIndex)
                             }
