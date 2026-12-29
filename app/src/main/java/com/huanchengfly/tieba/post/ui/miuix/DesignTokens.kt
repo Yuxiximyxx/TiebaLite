@@ -115,7 +115,8 @@ object DesignTokens {
      * the left back button or right action button:
      * ContentPadding (16) + TopBarCircleButtonSize (48) + ActionButtonGap (8) = 72dp.
      */
-    val TopBarTitleHorizontalPadding = ContentPadding + TopBarCircleButtonSize + ActionButtonGap
+    // 48dp = TopBarCircleButtonSize (declared below; object init order forbids referencing it here)
+    val TopBarTitleHorizontalPadding = ContentPadding + 48.dp + ActionButtonGap
     /** Vertical gap below non-sticky filter-chip tab rows (Explore / Notifications / History / Search): 8dp */
     val TabChipsRowBottomGap = 8.dp
     /** Total height of a non-sticky filter-chip tab row: CapsuleRowHeight (36) + TabChipsRowBottomGap (8) = 44dp */
