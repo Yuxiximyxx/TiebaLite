@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -1240,6 +1241,69 @@ fun FloatingFilterChips(
                 )
             }
         }
+    }
+}
+
+/**
+ * Shared floating liquid glass bottom reply capsule shell (ThreadPage & SubPostsPage).
+ * Detached from screen edges: 16dp horizontal margin, 16dp bottom gap above navigationBars,
+ * 52dp height, full pill shape, real Kyant liquid glass when [backdrop] is provided.
+ * Must be rendered as a sibling overlay OUTSIDE the content recording tree (sampling red line §6.2).
+ */
+@Composable
+fun FloatingReplyCapsuleBar(
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val dark = isDarkSurface()
+    val activeBackdrop = if (GlassPrefs.glassEnabled) backdrop else null
+    val capsuleShape = RoundedCornerShape(percent = 50)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.30f else 0.12f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = DesignTokens.ContentPadding,
+                end = DesignTokens.ContentPadding,
+                bottom = DesignTokens.DockBottomGap,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesignTokens.ReplyCapsuleHeight)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = capsuleShape,
+                    clip = false,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor,
+                )
+                .then(
+                    if (activeBackdrop != null) {
+                        Modifier
+                            .liquidGlass(activeBackdrop, capsuleShape, liquidGlassTint())
+                            .border(1.dp, DesignTokens.glassBorder(dark), capsuleShape)
+                    } else {
+                        Modifier
+                            .background(DesignTokens.cardSurface(dark), capsuleShape)
+                            .border(1.dp, DesignTokens.cardBorder(dark), capsuleShape)
+                    },
+                )
+                .clip(capsuleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .then(modifier)
+                .padding(horizontal = DesignTokens.ReplyCapsuleInnerHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
+            content = content,
+        )
     }
 }
 

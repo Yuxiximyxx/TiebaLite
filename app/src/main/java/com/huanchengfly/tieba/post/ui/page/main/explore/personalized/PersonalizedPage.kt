@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
@@ -57,7 +59,8 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
@@ -81,7 +84,9 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun PersonalizedPage(
-    viewModel: PersonalizedViewModel = pageViewModel()
+    viewModel: PersonalizedViewModel = pageViewModel(),
+    bottomPadding: Dp = 0.dp,
+    indicatorBottomPadding: Dp = 0.dp,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(PersonalizedUiIntent.Refresh)
@@ -187,13 +192,15 @@ fun PersonalizedPage(
                 onLoadMore = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
                 loadEnd = false,
                 lazyListState = lazyListState,
-                isEmpty = data.isEmpty()
+                isEmpty = data.isEmpty(),
+                indicatorBottomPadding = indicatorBottomPadding,
             ) {
                 FeedList(
                     state = lazyListState,
                     dataProvider = { data },
                     refreshPositionProvider = { refreshPosition },
                     hiddenThreadIdsProvider = { hiddenThreadIds },
+                    bottomPadding = bottomPadding,
                     onItemClick = {
                         navigator.navigate(
                             ThreadPageDestination(
@@ -241,8 +248,9 @@ fun PersonalizedPage(
                 refreshing = isRefreshing,
                 state = pullRefreshState,
                 modifier = Modifier.align(Alignment.TopCenter),
-                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+                backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
                 contentColor = ExtendedTheme.colors.primary,
+                scale = true,
             )
 
             AnimatedVisibility(
@@ -283,6 +291,7 @@ private fun FeedList(
     dataProvider: () -> ImmutableList<ThreadItemData>,
     refreshPositionProvider: () -> Int,
     hiddenThreadIdsProvider: () -> ImmutableList<Long>,
+    bottomPadding: Dp = 0.dp,
     onItemClick: (ThreadInfo) -> Unit,
     onItemReplyClick: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -299,6 +308,7 @@ private fun FeedList(
         state = state,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
         itemsIndexed(
             items = data,

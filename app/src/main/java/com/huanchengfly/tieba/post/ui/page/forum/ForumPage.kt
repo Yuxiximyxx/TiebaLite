@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -103,13 +106,14 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.ui.miuix.FloatingFilterChips
+import com.huanchengfly.tieba.post.ui.miuix.GlassDialogRegistry
+import com.huanchengfly.tieba.post.ui.miuix.GlassHelp
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.ui.page.reply.FloatingGlassReplyOverlay
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListUiEvent
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListPage
@@ -576,6 +580,12 @@ fun ForumPage(
     var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
     val forumContentBackdrop = rememberLayerBackdrop()
     val activeForumBackdrop = if (GlassPrefs.glassEnabled) forumContentBackdrop else null
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val showFilterCapsuleRow = forumInfo != null &&
+        replyOverlayArgs == null &&
+        !imeVisible &&
+        GlassHelp.current == null &&
+        GlassDialogRegistry.current == null
 
     onGlobalEvent<ForumThreadListUiEvent.AddThread>(
         filter = { it.forumName == forumName },
@@ -599,7 +609,8 @@ fun ForumPage(
                     .then(
                         if (activeForumBackdrop != null) Modifier.layerBackdrop(activeForumBackdrop)
                         else Modifier,
-                    ),
+                    )
+                    .background(ExtendedTheme.colors.background),
             ) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -739,9 +750,9 @@ fun ForumPage(
                             modifier = Modifier
                                 .navigationBarsPadding()
                                 // Lift above the floating filter capsule row (see FloatingFilterChips overlay below).
-                                // Same visibility condition as that overlay: forumInfo != null && replyOverlayArgs == null.
+                                // Same visibility condition as that overlay (showFilterCapsuleRow).
                                 // Otherwise the FAB stays at its original position.
-                                .padding(bottom = if (forumInfo != null && replyOverlayArgs == null) DesignTokens.ForumFabLiftAboveCapsuleRow else 0.dp)
+                                .padding(bottom = if (showFilterCapsuleRow) DesignTokens.ForumFabLiftAboveCapsuleRow else 0.dp)
                         ) {
                             Icon(
                                 imageVector = when (context.appPreferences.forumFabFunction) {
@@ -920,7 +931,7 @@ fun ForumPage(
             }
             } // close Box(layerBackdrop(activeForumBackdrop)) so sibling overlays NEVER self-reference
             // Sibling overlay 1: floating liquid glass filter capsule row (samples forumContentBackdrop, never self-refs)
-            if (forumInfo != null && replyOverlayArgs == null) {
+            if (showFilterCapsuleRow) {
                 val latestLabel = stringResource(id = R.string.tab_forum_latest)
                 val goodLabel = stringResource(id = R.string.tab_forum_good)
                 val filterLabels = remember(generalTabs, latestLabel, goodLabel) {

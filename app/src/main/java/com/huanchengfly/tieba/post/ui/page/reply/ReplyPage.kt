@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -32,21 +34,21 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.ui.miuix.GlassDegrade
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
-import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.miuix.liquidGlass
 import com.huanchengfly.tieba.post.ui.miuix.liquidGlassTint
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
@@ -80,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -130,6 +133,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.edittext.widget.UndoableEditText
@@ -170,11 +174,47 @@ data class ReplyArgs(
 )
 
 /**
- * In-page floating liquid glass reply/post editor overlay (§2.5 &整改清单 #4).
+ * Honest non-sampled frosted glass surface per spec §6.2 for containers where Kyant
+ * [LayerBackdrop] sampling is unreachable (cross-window Dialog / bottom sheet).
+ * Provides frosted fill + directional rim highlight border without faking refraction.
+ */
+private fun Modifier.nonSampledFrostedSurface(
+    dark: Boolean,
+    shape: RoundedCornerShape,
+): Modifier {
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (dark) 0.28f else DesignTokens.RimLightAlpha),
+            Color.White.copy(alpha = if (dark) 0.08f else DesignTokens.RimSoftAlpha),
+        ),
+    )
+    return if (GlassPrefs.glassEnabled) {
+        this
+            .background(
+                if (dark) DesignTokens.FrostedGlassSurfaceDark else DesignTokens.FrostedGlassSurfaceLight,
+                shape,
+            )
+            .border(1.dp, rimBrush, shape)
+    } else {
+        this
+            .background(
+                if (dark) DesignTokens.SurfaceCardDark else DesignTokens.SurfaceCardLight,
+                shape,
+            )
+            .border(
+                1.dp,
+                if (dark) DesignTokens.CardBorderDark else DesignTokens.CardBorderLight,
+                shape,
+            )
+    }
+}
+
+/**
+ * In-page floating liquid glass reply/post editor overlay (§2.5 & Batch A #2).
  * Renders OUTSIDE the page content recording tree and samples [backdrop] directly
- * (no cross-window limitation, real Kyant liquid glass, zero self-reference).
- * Four-sided margin 24dp, full 28dp rounded corners, no-animation scrim,
- * rises with keyboard with 12dp clearance above IME.
+ * (no cross-window limitation, real Kyant liquid glass matching GlassDialogShell, zero self-ref).
+ * Four-sided margin 24dp, full 28dp rounded corners, NO dim scrim (transparent click-outside dismiss),
+ * rises cleanly with keyboard with 12dp clearance above IME / navigationBars.
  */
 @Composable
 fun FloatingGlassReplyOverlay(
@@ -183,26 +223,29 @@ fun FloatingGlassReplyOverlay(
     backdrop: LayerBackdrop?,
     onDismiss: () -> Unit,
 ) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(show) {
+        if (!show) {
+            keyboardController?.hide()
+        }
+    }
     if (show && args != null) {
         BackHandler(onBack = onDismiss)
     }
     val dark = isDarkSurface()
     val shape = RoundedCornerShape(DesignTokens.DialogCornerRadius)
     val activeBackdrop = if (GlassPrefs.glassEnabled) backdrop else null
-    val shadowColor = Color.Black.copy(alpha = if (dark) 0.30f else 0.14f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
     val reduceMotion = GlassDegrade.reduceMotion
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
     ) {
         if (show && args != null) {
-            // Dimmed scrim with NO animation (§4.7)
+            // Transparent outside-tap dismiss layer — NO background dim scrim per user request
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(DesignTokens.DialogScrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -214,8 +257,12 @@ fun FloatingGlassReplyOverlay(
             visible = show && args != null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                 .padding(horizontal = DesignTokens.DialogHorizontalMargin)
-                .padding(top = 24.dp, bottom = 12.dp),
+                .padding(
+                    top = DesignTokens.ReplyOverlayTopGap,
+                    bottom = DesignTokens.ReplyOverlayBottomGap,
+                ),
             enter = if (reduceMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.94f),
             exit = if (reduceMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.94f),
         ) {
@@ -223,8 +270,9 @@ fun FloatingGlassReplyOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = this@BoxWithConstraints.maxHeight * 0.75f)
                         .shadow(
-                            elevation = 12.dp,
+                            elevation = 10.dp,
                             shape = shape,
                             clip = false,
                             ambientColor = shadowColor,
@@ -241,28 +289,45 @@ fun FloatingGlassReplyOverlay(
                                     .border(1.dp, DesignTokens.cardBorder(dark), shape)
                             },
                         )
-                        .clip(shape),
+                        .clip(shape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
                 ) {
-                    ReplyPageContent(
-                        viewModel = pageViewModel(key = "reply_${args.forumId}_${args.threadId}_${args.postId}_${args.subPostId}"),
-                        onBack = onDismiss,
-                        forumId = args.forumId,
-                        forumName = args.forumName,
-                        threadId = args.threadId,
-                        postId = args.postId,
-                        subPostId = args.subPostId,
-                        replyUserId = args.replyUserId,
-                        replyUserName = args.replyUserName,
-                        replyUserPortrait = args.replyUserPortrait,
-                        tbs = args.tbs,
-                        isDialog = true,
-                    )
+                    ProvideContentColor(color = ExtendedTheme.colors.text) {
+                        key(args.forumId, args.threadId, args.postId, args.subPostId, args.replyUserId) {
+                            ReplyPageContent(
+                                viewModel = pageViewModel(key = "reply_${args.forumId}_${args.threadId}_${args.postId}_${args.subPostId}"),
+                                onBack = onDismiss,
+                                forumId = args.forumId,
+                                forumName = args.forumName,
+                                threadId = args.threadId,
+                                postId = args.postId,
+                                subPostId = args.subPostId,
+                                replyUserId = args.replyUserId,
+                                replyUserName = args.replyUserName,
+                                replyUserPortrait = args.replyUserPortrait,
+                                tbs = args.tbs,
+                                isDialog = true,
+                                handleInsetsExternally = true,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * Cross-window reply dialog hosted in [BaseDialog] (separate Android Dialog window).
+ * Per spec §6.2, Kyant [LayerBackdrop] cannot sample across separate windows; therefore this
+ * uses honest non-sampled frosted glass (frosted fill + directional rim highlight + shadow,
+ * NO fake refraction and NO background dim scrim). In-page callers (ThreadPage / ForumPage /
+ * SubPostsPage) should use [FloatingGlassReplyOverlay] for real sampled liquid glass.
+ */
 @Composable
 fun ReplyDialog(
     args: ReplyArgs,
@@ -270,40 +335,33 @@ fun ReplyDialog(
 ) {
     BaseDialog(
         dialogState = state,
+        backgroundDimEnabled = false,
         imePadding = false,
     ) {
-        val fallbackBackdrop = rememberLayerBackdrop()
         val dark = isDarkSurface()
         val shape = RoundedCornerShape(DesignTokens.DialogCornerRadius)
-        val activeBackdrop = if (GlassPrefs.glassEnabled) (LocalContentBackdrop.current ?: fallbackBackdrop) else null
+        val shadowColor = Color.Black.copy(alpha = if (dark) 0.28f else 0.12f)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
+                .windowInsetsPadding(WindowInsets.ime)
                 .padding(horizontal = DesignTokens.DialogHorizontalMargin)
-                .padding(bottom = 12.dp, top = 24.dp),
+                .padding(
+                    top = DesignTokens.ReplyOverlayTopGap,
+                    bottom = DesignTokens.ReplyOverlayBottomGap,
+                ),
         ) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .layerBackdrop(fallbackBackdrop)
-                    .background(Color.Transparent),
-            )
-            Box(
-                modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, shape, clip = false)
-                    .then(
-                        if (activeBackdrop != null) {
-                            Modifier
-                                .liquidGlass(activeBackdrop, shape, liquidGlassTint())
-                                .border(1.dp, DesignTokens.glassBorder(dark), shape)
-                        } else {
-                            Modifier
-                                .background(DesignTokens.cardSurface(dark), shape)
-                                .border(1.dp, DesignTokens.cardBorder(dark), shape)
-                        },
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = shadowColor,
+                        spotColor = shadowColor,
                     )
+                    .nonSampledFrostedSurface(dark = dark, shape = shape)
                     .clip(shape),
             ) {
                 ReplyPageContent(
@@ -318,7 +376,8 @@ fun ReplyDialog(
                     replyUserName = args.replyUserName,
                     replyUserPortrait = args.replyUserPortrait,
                     tbs = args.tbs,
-                    isDialog = true
+                    isDialog = true,
+                    handleInsetsExternally = true,
                 )
             }
         }
@@ -343,6 +402,7 @@ internal fun ReplyPageContent(
     replyUserPortrait: String? = null,
     tbs: String? = null,
     isDialog: Boolean = false,
+    handleInsetsExternally: Boolean = false,
 ) {
     val hash = remember(forumId, threadId, postId, subPostId) {
         "${threadId}_${postId}_${subPostId}".toMD5()
@@ -590,7 +650,9 @@ internal fun ReplyPageContent(
 
     val textFieldScrollState = rememberScrollState()
 
-    val parentModifier = if (curKeyboardType == NONE && !closingPanel) {
+    val parentModifier = if (handleInsetsExternally) {
+        Modifier.fillMaxWidth()
+    } else if (curKeyboardType == NONE && !closingPanel) {
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -617,9 +679,12 @@ internal fun ReplyPageContent(
                     hideKeyboard()
                 }
             }
-            .padding(bottom = with(density) {
-                imeAnimationTargetHeight.toDp()
-            }),
+            .then(
+                if (handleInsetsExternally) Modifier
+                else Modifier.padding(bottom = with(density) {
+                    imeAnimationTargetHeight.toDp()
+                }),
+            ),
         verticalArrangement = Arrangement.Bottom
     ) {
         Row(
@@ -877,10 +942,15 @@ internal fun ReplyPageContent(
                 }
             }
         } else if (closingPanel) {
+            val remainingPanelHeight = if (handleInsetsExternally) {
+                (panelHeight - with(density) { imeCurrentHeight.toDp() }).coerceAtLeast(0.dp)
+            } else {
+                panelHeight
+            }
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(panelHeight)
+                    .height(remainingPanelHeight)
             )
         }
     }
@@ -968,15 +1038,18 @@ fun ReplyPage(
     tbs: String? = null,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
-    // Floating editor card (§2.5): 24dp horizontal margin, 12dp above keyboard, rounded card
+    // Fallback bottom-sheet route (all in-page callers use FloatingGlassReplyOverlay for real glass).
+    // Uses honest non-sampled frosted glass (§6.2) since sheet lives outside page contentBackdrop.
+    val dark = isDarkSurface()
+    val shape = RoundedCornerShape(DesignTokens.DialogCornerRadius)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .imePadding()
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .padding(horizontal = DesignTokens.DialogHorizontalMargin)
-            .padding(top = 16.dp, bottom = 12.dp)
-            .clip(RoundedCornerShape(DesignTokens.DialogCornerRadius))
-            .background(ExtendedTheme.colors.card),
+            .padding(top = 16.dp, bottom = DesignTokens.ReplyOverlayBottomGap)
+            .nonSampledFrostedSurface(dark = dark, shape = shape)
+            .clip(shape),
     ) {
         ReplyPageContent(
             viewModel = viewModel,
@@ -989,7 +1062,8 @@ fun ReplyPage(
             replyUserId = replyUserId,
             replyUserName = replyUserName,
             replyUserPortrait = replyUserPortrait,
-            tbs = tbs
+            tbs = tbs,
+            handleInsetsExternally = true,
         )
     }
 }

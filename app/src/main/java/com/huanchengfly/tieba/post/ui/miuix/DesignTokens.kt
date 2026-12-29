@@ -32,6 +32,10 @@ object DesignTokens {
     // Clear glass scrim over bright rich media (§4.7)
     val ClearScrim = Color.Black.copy(alpha = 0.35f)
 
+    // Non-sampled frosted glass surface for cross-window dialogs where backdrop sampling is unreachable (§6.2)
+    val FrostedGlassSurfaceLight = Color(0xFFF5F5F7).copy(alpha = 0.88f)
+    val FrostedGlassSurfaceDark = Color(0xFF1C1C1E).copy(alpha = 0.88f)
+
     // Dialog / floating overlay scrim — NO animation (§4.7)
     val DialogScrim = Color.Black.copy(alpha = 0.36f)
 
@@ -95,6 +99,54 @@ object DesignTokens {
      */
     val ForumFabLiftAboveCapsuleRow = CapsuleRowGap + CapsuleRowTotalHeight + CapsuleRowGap - ScaffoldFabMargin
 
+    // ── Reply capsule & floating overlay bottom clearances (§4.3 / §6.10) ──────
+    /** Floating reply capsule height (ThreadPage & SubPostsPage): 52dp */
+    val ReplyCapsuleHeight = 52.dp
+    val ReplyCapsuleInnerHorizontalPadding = 12.dp
+    val ReplyCapsuleActionHorizontalPadding = 8.dp
+    /** Breathing clearance between last list item and top edge of floating reply capsule: 24dp */
+    val ReplyCapsuleBreathingGap = 24.dp
+    /**
+     * List bottom contentPadding (above navigationBars inset) to clear floating reply capsule:
+     * ReplyCapsuleHeight (52) + DockBottomGap (16) + ReplyCapsuleBreathingGap (24) = 92dp
+     */
+    val ReplyCapsuleBottomPadding = ReplyCapsuleHeight + DockBottomGap + ReplyCapsuleBreathingGap
+
+    /**
+     * Forum list bottom contentPadding (above navigationBars inset) to clear FloatingFilterChips:
+     * CapsuleRowGap (12) + CapsuleRowTotalHeight (48) + NoDockBottomPadding (24) = 84dp
+     */
+    val ForumCapsuleRowBottomPadding = CapsuleRowGap + CapsuleRowTotalHeight + NoDockBottomPadding
+
+    /** Minimum air gap between pull-up LoadMore indicator pill and any bottom floating overlay: 12dp */
+    val LoadMoreIndicatorGap = 12.dp
+    /** Additional upward pull travel for lifted LoadMore indicator during drag/loading: 24dp */
+    val LoadMoreIndicatorPullTravel = 24.dp
+    /**
+     * LoadMore indicator bottom clearance above floating reply capsule (above navigationBars inset):
+     * DockBottomGap (16) + ReplyCapsuleHeight (52) + LoadMoreIndicatorGap (12) = 80dp
+     */
+    val LoadMoreIndicatorBottomAboveReplyCapsule = DockBottomGap + ReplyCapsuleHeight + LoadMoreIndicatorGap
+    /**
+     * LoadMore indicator bottom clearance above forum floating filter capsule row (above navigationBars inset):
+     * CapsuleRowGap (12) + CapsuleRowTotalHeight (48) + LoadMoreIndicatorGap (12) = 72dp
+     */
+    val LoadMoreIndicatorBottomAboveCapsuleRow = CapsuleRowGap + CapsuleRowTotalHeight + LoadMoreIndicatorGap
+    /**
+     * LoadMore indicator bottom clearance above MainPage floating glass dock (above navigationBars inset):
+     * DockBottomGap (16) + DockHeight (68) + LoadMoreIndicatorGap (12) = 96dp
+     */
+    val LoadMoreIndicatorBottomAboveFloatingDock = DockBottomGap + DockHeight + LoadMoreIndicatorGap
+    /**
+     * LoadMore indicator bottom clearance above standard Miuix NavigationBar (above navigationBars inset):
+     * StandardNavBarBottomPadding (64 + 12) = 76dp
+     */
+    val LoadMoreIndicatorBottomAboveStandardNavBar = StandardNavBarBottomPadding
+
+    /** Floating reply editor top safety margin and bottom gap above IME / navigationBars */
+    val ReplyOverlayTopGap = 24.dp
+    val ReplyOverlayBottomGap = 12.dp
+
     // ── Radii (§3 & §4.2) ───────────────────────────────────────────────────────
     val CardCornerRadius = 16.dp
     val DialogCornerRadius = 28.dp
@@ -140,6 +192,9 @@ object DesignTokens {
 
     @Composable
     fun glassTint(dark: Boolean): Color = if (dark) LiquidGlassTintDark else LiquidGlassTintLight
+
+    @Composable
+    fun frostedGlassSurface(dark: Boolean): Color = if (dark) FrostedGlassSurfaceDark else FrostedGlassSurfaceLight
 
     @Composable
     fun pillTint(dark: Boolean): Color = if (dark) PillTintDark else PillTintLight

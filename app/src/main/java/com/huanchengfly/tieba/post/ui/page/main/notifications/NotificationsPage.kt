@@ -49,6 +49,7 @@ fun NotificationsPage(
     navigator: DestinationsNavigator,
     initialTab: Int = 0,
 ) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     ProvideNavigator(navigator = navigator) {
         SubpageScaffold(
             title = stringResource(id = R.string.title_notifications),
@@ -57,7 +58,8 @@ fun NotificationsPage(
             NotificationsContent(
                 initialTab = initialTab,
                 topPadding = topPadding,
-                bottomPadding = 0.dp,
+                bottomPadding = navBottom + DesignTokens.NoDockBottomPadding,
+                indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
             )
         }
     }
@@ -75,11 +77,17 @@ fun NotificationsPage(
     } else {
         DesignTokens.StandardNavBarBottomPadding
     }
+    val indicatorBottomPadding = navBottom + if (GlassPrefs.floatingDockEnabled) {
+        DesignTokens.LoadMoreIndicatorBottomAboveFloatingDock
+    } else {
+        DesignTokens.LoadMoreIndicatorBottomAboveStandardNavBar
+    }
 
     NotificationsContent(
         initialTab = initialTab,
         topPadding = topPadding,
         bottomPadding = bottomPadding,
+        indicatorBottomPadding = indicatorBottomPadding,
     )
 }
 
@@ -89,13 +97,22 @@ private fun NotificationsContent(
     initialTab: Int,
     topPadding: Dp,
     bottomPadding: Dp,
+    indicatorBottomPadding: Dp,
 ) {
     val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
         stringResource(id = R.string.title_reply_me) to {
-            NotificationsListPage(type = NotificationsType.ReplyMe)
+            NotificationsListPage(
+                type = NotificationsType.ReplyMe,
+                bottomPadding = bottomPadding,
+                indicatorBottomPadding = indicatorBottomPadding,
+            )
         },
         stringResource(id = R.string.title_at_me) to {
-            NotificationsListPage(type = NotificationsType.AtMe)
+            NotificationsListPage(
+                type = NotificationsType.AtMe,
+                bottomPadding = bottomPadding,
+                indicatorBottomPadding = indicatorBottomPadding,
+            )
         },
     )
     val pagerState = rememberPagerState(initialPage = initialTab) { pages.size }
@@ -131,8 +148,7 @@ private fun NotificationsContent(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .padding(bottom = bottomPadding),
+                .weight(1f),
             beyondViewportPageCount = 0,
         ) { index ->
             pages[index].second()

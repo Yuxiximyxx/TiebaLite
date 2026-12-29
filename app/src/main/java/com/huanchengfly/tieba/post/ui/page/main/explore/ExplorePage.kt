@@ -33,7 +33,7 @@ import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernPage
-import com.huanchengfly.tieba.post.ui.page.main.explore.hot.HotPage
+import com.huanchengfly.tieba.post.ui.page.main.explore.hot.HotPageContent
 import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.PersonalizedPage
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.coroutines.launch
@@ -62,13 +62,43 @@ fun ExplorePage(
     val personalizedLabel = stringResource(id = R.string.title_personalized)
     val hotLabel = stringResource(id = R.string.title_hot)
 
-    val pages = remember(loggedIn, concernLabel, personalizedLabel, hotLabel) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + if (GlassPrefs.floatingDockEnabled) {
+        DesignTokens.FloatingDockBottomPadding
+    } else {
+        DesignTokens.StandardNavBarBottomPadding
+    }
+    val indicatorBottomPadding = navBottom + if (GlassPrefs.floatingDockEnabled) {
+        DesignTokens.LoadMoreIndicatorBottomAboveFloatingDock
+    } else {
+        DesignTokens.LoadMoreIndicatorBottomAboveStandardNavBar
+    }
+
+    val pages = remember(loggedIn, concernLabel, personalizedLabel, hotLabel, bottomPadding, indicatorBottomPadding) {
         buildList {
             if (loggedIn) {
-                add(ExploreTabItem("concern", concernLabel) { ConcernPage() })
+                add(
+                    ExploreTabItem("concern", concernLabel) {
+                        ConcernPage(
+                            bottomPadding = bottomPadding,
+                            indicatorBottomPadding = indicatorBottomPadding,
+                        )
+                    }
+                )
             }
-            add(ExploreTabItem("personalized", personalizedLabel) { PersonalizedPage() })
-            add(ExploreTabItem("hot", hotLabel) { HotPage() })
+            add(
+                ExploreTabItem("personalized", personalizedLabel) {
+                    PersonalizedPage(
+                        bottomPadding = bottomPadding,
+                        indicatorBottomPadding = indicatorBottomPadding,
+                    )
+                }
+            )
+            add(
+                ExploreTabItem("hot", hotLabel) {
+                    HotPageContent(bottomPadding = bottomPadding)
+                }
+            )
         }
     }
     val pagerState = rememberPagerState(initialPage = if (loggedIn) 1 else 0) { pages.size }
@@ -77,13 +107,6 @@ fun ExplorePage(
     onGlobalEvent<GlobalEvent.Refresh>(filter = { it.key == "explore" }) {
         val current = pages.getOrNull(pagerState.currentPage) ?: return@onGlobalEvent
         coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(current.id))
-    }
-
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPadding = navBottom + if (GlassPrefs.floatingDockEnabled) {
-        DesignTokens.FloatingDockBottomPadding
-    } else {
-        DesignTokens.StandardNavBarBottomPadding
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -124,8 +147,7 @@ fun ExplorePage(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(bottom = bottomPadding),
+                    .weight(1f),
                 beyondViewportPageCount = 0,
             ) { index ->
                 pages[index].content()

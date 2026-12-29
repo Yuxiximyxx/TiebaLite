@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
@@ -38,17 +41,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.FloatingReplyCapsuleBar
 import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
 import com.huanchengfly.tieba.post.ui.miuix.GlassBackButton
+import com.huanchengfly.tieba.post.ui.miuix.GlassDialogRegistry
+import com.huanchengfly.tieba.post.ui.miuix.GlassHelp
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
-import com.huanchengfly.tieba.post.ui.miuix.liquidGlass
-import com.huanchengfly.tieba.post.ui.miuix.liquidGlassTint
 import com.huanchengfly.tieba.post.ui.page.reply.FloatingGlassReplyOverlay
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -101,9 +103,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -148,13 +153,10 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipBackground
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipContent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
-import com.huanchengfly.tieba.post.ui.common.theme.compose.threadBottomBar
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsSheetPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -281,83 +283,32 @@ private fun BottomBarAgreeBtn(
     val color = if (hasAgreed) ExtendedTheme.colors.accent else ExtendedTheme.colors.textSecondary
     val animatedColor by animateColorAsState(color, label = "agreeBtnColor")
 
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(0),
-        contentPadding = PaddingValues(horizontal = 4.dp),
-        colors = ButtonDefaults.buttonColors(
-            backgroundColor = ExtendedTheme.colors.bottomBar,
-            contentColor = animatedColor
-        ),
-        modifier = modifier
-    ) {
-        Row(
-            modifier = Modifier.align(Alignment.CenterVertically),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = if (hasAgreed) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = stringResource(id = R.string.title_agree),
-                tint = animatedColor
-            )
-            if (agreeNum > 0) {
-                Text(
-                    text = agreeNum.getShortNumString(),
-                    style = MaterialTheme.typography.caption,
-                    color = animatedColor,
-                    fontSize = 12.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BottomBarPlaceholder() {
     Row(
-        modifier = Modifier
-            .height(IntrinsicSize.Min)
-            .background(ExtendedTheme.colors.bottomBar)
-            // 拦截点击事件
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
+        modifier = modifier
+            .defaultMinSize(
+                minWidth = DesignTokens.InlineTouchTargetMin,
+                minHeight = DesignTokens.InlineTouchTargetMin,
             )
-            .padding(horizontal = 16.dp),
+            .clip(CircleShape)
+            .debounceClickable(
+                onClick = onClick,
+                role = Role.Button,
+            )
+            .padding(horizontal = DesignTokens.ReplyCapsuleActionHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        Row(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .weight(1f)
-                .clip(RoundedCornerShape(6.dp))
-                .background(ExtendedTheme.colors.bottomBarSurface)
-                .padding(8.dp),
-        ) {
-            Text(
-                text = stringResource(id = R.string.tip_reply_thread),
-                style = MaterialTheme.typography.caption,
-                color = ExtendedTheme.colors.onBottomBarSurface,
-            )
-        }
-
-        BottomBarAgreeBtn(
-            hasAgreed = false,
-            agreeNum = 1,
-            onClick = {},
-            modifier = Modifier.fillMaxHeight()
+        Icon(
+            imageVector = if (hasAgreed) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            contentDescription = stringResource(id = R.string.title_agree),
+            tint = animatedColor
         )
-
-        Box(
-            modifier = Modifier.fillMaxHeight(),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.MoreVert,
-                contentDescription = stringResource(id = R.string.btn_more),
-                tint = ExtendedTheme.colors.textSecondary,
+        if (agreeNum > 0) {
+            Text(
+                text = agreeNum.getShortNumString(),
+                style = MaterialTheme.typography.caption,
+                color = animatedColor,
+                fontSize = 12.sp
             )
         }
     }
@@ -670,6 +621,7 @@ fun ThreadPage(
     val curForumName = remember(forum) { forum?.get { name } }
     val curTbs = remember(anti) { anti?.get { tbs } }
     var waitLoadSuccessAndScrollToFirstReply by remember { mutableStateOf(scrollToReply) }
+    var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
 
     val lazyListState = rememberLazyListState()
     val bottomSheetState = rememberModalBottomSheetState(
@@ -1158,32 +1110,28 @@ fun ThreadPage(
                 )
             },
             onReplyClick = {
-                navigator.navigate(
-                    ReplyPageDestination(
-                        forumId = curForumId ?: 0,
-                        forumName = forum?.get { name } ?: "",
-                        threadId = threadId,
-                        postId = it.id,
-                        replyUserId = it.author?.id ?: it.author_id,
-                        replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                            ?: it.author?.name,
-                        replyUserPortrait = it.author?.portrait,
-                    )
+                replyOverlayArgs = ReplyArgs(
+                    forumId = curForumId ?: 0,
+                    forumName = forum?.get { name } ?: "",
+                    threadId = threadId,
+                    postId = it.id,
+                    replyUserId = it.author?.id ?: it.author_id,
+                    replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                        ?: it.author?.name,
+                    replyUserPortrait = it.author?.portrait,
                 )
             },
             onSubPostReplyClick = { post, subPost ->
-                navigator.navigate(
-                    ReplyPageDestination(
-                        forumId = curForumId ?: 0,
-                        forumName = forum?.get { name } ?: "",
-                        threadId = threadId,
-                        postId = post.id,
-                        subPostId = subPost.id,
-                        replyUserId = subPost.author?.id ?: subPost.author_id,
-                        replyUserName = subPost.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                            ?: subPost.author?.name,
-                        replyUserPortrait = subPost.author?.portrait,
-                    )
+                replyOverlayArgs = ReplyArgs(
+                    forumId = curForumId ?: 0,
+                    forumName = forum?.get { name } ?: "",
+                    threadId = threadId,
+                    postId = post.id,
+                    subPostId = subPost.id,
+                    replyUserId = subPost.author?.id ?: subPost.author_id,
+                    replyUserName = subPost.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                        ?: subPost.author?.name,
+                    replyUserPortrait = subPost.author?.portrait,
                 )
             },
             onOpenSubPosts = {
@@ -1300,7 +1248,11 @@ fun ThreadPage(
     val threadContentBackdrop = rememberLayerBackdrop()
     val activeThreadPageBackdrop = if (GlassPrefs.glassEnabled) threadPageBackdrop else null
     val activeThreadBackdrop = if (GlassPrefs.glassEnabled) threadContentBackdrop else null
-    var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val listBottomPadding = navBottom + DesignTokens.ReplyCapsuleBottomPadding
+    val loadMoreIndicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorBottomAboveReplyCapsule
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val totalFloors = thread?.get { replyNum } ?: 0
     val onToggleCollect: () -> Unit = {
         if (isCollected) {
@@ -1516,6 +1468,8 @@ fun ThreadPage(
                 ) {
                     Box(
                         modifier = Modifier
+                            .fillMaxSize()
+                            .clipToBounds()
                             .pullRefresh(state = pullRefreshState, enabled = enablePullRefresh)
                     ) {
                         LoadMoreLayout(
@@ -1558,10 +1512,12 @@ fun ThreadPage(
                             lazyListState = lazyListState,
                             isEmpty = data.isEmpty(),
                             preloadCount = loadMorePreloadCount,
+                            indicatorBottomPadding = loadMoreIndicatorBottomPadding,
                         ) {
                             MyLazyColumn(
                                 state = lazyListState,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(bottom = listBottomPadding),
                             ) {
                                 item(key = "FirstPost") {
                                     if (firstPost != null) {
@@ -1585,13 +1541,11 @@ fun ThreadPage(
                                                         )
                                                     },
                                                     onReplyClick = {
-                                                        navigator.navigate(
-                                                            ReplyPageDestination(
-                                                                forumId = curForumId ?: 0,
-                                                                forumName = forum?.get { name }
-                                                                    .orEmpty(),
-                                                                threadId = threadId,
-                                                            )
+                                                        replyOverlayArgs = ReplyArgs(
+                                                            forumId = curForumId ?: 0,
+                                                            forumName = forum?.get { name }
+                                                                .orEmpty(),
+                                                            threadId = threadId,
                                                         )
                                                     },
                                                     onMenuCopyClick = {
@@ -1891,8 +1845,9 @@ fun ThreadPage(
                             refreshing = isRefreshing,
                             state = pullRefreshState,
                             modifier = Modifier.align(Alignment.TopCenter),
-                            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+                            backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
                             contentColor = ExtendedTheme.colors.primary,
+                            scale = true,
                         )
                     }
                 }
@@ -1900,8 +1855,13 @@ fun ThreadPage(
         }
                 } // end contentBackdrop recording layer
 
-                // Sibling overlay 1: floating liquid glass reply capsule (§2.4, 整改清单 #3)
-                if (!bottomSheetState.isVisible && replyOverlayArgs == null) {
+                // Sibling overlay 1: floating liquid glass reply capsule (§2.4, Batch A #1/#4)
+                val showBottomCapsule = !bottomSheetState.isVisible &&
+                    replyOverlayArgs == null &&
+                    !imeVisible &&
+                    GlassHelp.current == null &&
+                    GlassDialogRegistry.current == null
+                if (showBottomCapsule) {
                     Box(modifier = Modifier.align(Alignment.BottomCenter)) {
                         BottomBar(
                             user = user,
@@ -1931,11 +1891,6 @@ fun ThreadPage(
                             },
                             hasAgreed = hasThreadAgreed,
                             agreeNum = threadAgreeNum,
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            ),
                         )
                     }
                 }
@@ -2065,97 +2020,64 @@ private fun BottomBar(
     agreeNum: Long = 0,
 ) {
     // Floating reply capsule (§2.4): detached from bottom edge, 16dp side margin,
-    // 16dp bottom gap above navigationBars, full pill shape, real glass when backdrop supplied.
+    // 16dp bottom gap above navigationBars, 52dp full pill, real glass when backdrop supplied.
     val dark = isDarkSurface()
-    val backdrop = LocalContentBackdrop.current
-    val capsuleShape = RoundedCornerShape(percent = 50)
-    val shadowColor = Color.Black.copy(alpha = if (dark) 0.30f else 0.12f)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = DesignTokens.ContentPadding, vertical = DesignTokens.DockBottomGap),
+    FloatingReplyCapsuleBar(
+        backdrop = LocalContentBackdrop.current,
+        modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .shadow(
-                    elevation = 10.dp,
-                    shape = capsuleShape,
-                    clip = false,
-                    ambientColor = shadowColor,
-                    spotColor = shadowColor,
-                )
-                .then(
-                    if (GlassPrefs.glassEnabled && backdrop != null) {
-                        Modifier
-                            .liquidGlass(backdrop, capsuleShape, liquidGlassTint())
-                            .border(1.dp, DesignTokens.glassBorder(dark), capsuleShape)
-                    } else {
-                        Modifier
-                            .background(DesignTokens.cardSurface(dark), capsuleShape)
-                            .border(1.dp, DesignTokens.cardBorder(dark), capsuleShape)
-                    },
-                )
-                .clip(capsuleShape)
-                .then(modifier)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (user.get { is_login } == 1 && !LocalContext.current.appPreferences.hideReply) {
-                Avatar(
-                    data = StringUtil.getAvatarUrl(user.get { portrait }),
-                    size = Sizes.Tiny,
-                    contentDescription = user.get { name },
-                )
-
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .background(
-                            if (dark) Color.White.copy(alpha = 0.08f)
-                            else Color.Black.copy(alpha = 0.05f),
-                        )
-                        .debounceClickable(onClick = onClickReply)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.tip_reply_thread),
-                        style = MaterialTheme.typography.caption,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-            } else {
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp),
-                )
-            }
-
-            BottomBarAgreeBtn(
-                hasAgreed = hasAgreed,
-                agreeNum = agreeNum,
-                onClick = onAgree,
-                modifier = Modifier.fillMaxHeight(),
+        if (user.get { is_login } == 1 && !LocalContext.current.appPreferences.hideReply) {
+            Avatar(
+                data = StringUtil.getAvatarUrl(user.get { portrait }),
+                size = Sizes.Tiny,
+                contentDescription = user.get { name },
             )
 
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(DesignTokens.InlineTouchTargetMin)
+                    .weight(1f)
+                    .heightIn(min = DesignTokens.InlineTouchTargetMin)
                     .clip(CircleShape)
-                    .debounceClickable(onClick = onClickMore),
-                contentAlignment = Alignment.Center,
+                    .background(
+                        if (dark) Color.White.copy(alpha = 0.08f)
+                        else Color.Black.copy(alpha = 0.05f),
+                    )
+                    .debounceClickable(onClick = onClickReply)
+                    .padding(horizontal = DesignTokens.ReplyCapsuleInnerHorizontalPadding, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = stringResource(id = R.string.btn_more),
-                    tint = ExtendedTheme.colors.textSecondary,
+                Text(
+                    text = stringResource(id = R.string.tip_reply_thread),
+                    style = MaterialTheme.typography.caption,
+                    color = ExtendedTheme.colors.textSecondary,
                 )
             }
+        } else {
+            Spacer(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(DesignTokens.InlineTouchTargetMin),
+            )
+        }
+
+        BottomBarAgreeBtn(
+            hasAgreed = hasAgreed,
+            agreeNum = agreeNum,
+            onClick = onAgree,
+        )
+
+        Box(
+            modifier = Modifier
+                .size(DesignTokens.InlineTouchTargetMin)
+                .clip(CircleShape)
+                .debounceClickable(onClick = onClickMore, role = Role.Button),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(id = R.string.btn_more),
+                tint = ExtendedTheme.colors.textSecondary,
+            )
         }
     }
 }
