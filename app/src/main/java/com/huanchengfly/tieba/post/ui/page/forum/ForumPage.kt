@@ -34,7 +34,6 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FloatingActionButton
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -926,13 +925,15 @@ fun ForumPage(
                     )
                 }
 
-                // Layer 2C-2: Forum FAB (detached above floating filter capsule row)
+                // Layer 2C-2: Forum FAB (detached liquid glass circle above floating filter capsule row; samples activeForumBackdrop as sibling)
                 if (forumInfo != null &&
                     replyOverlayArgs == null &&
                     !imeVisible &&
                     (context.appPreferences.forumFabFunction != "hide" || (context.appPreferences.hideReply == true && context.appPreferences.forumFabFunction == "post"))
                 ) {
-                    FloatingActionButton(
+                    GlassActionButton(
+                        backdrop = activeForumBackdrop,
+                        size = DesignTokens.FabSize,
                         onClick = {
                             when (context.appPreferences.forumFabFunction) {
                                 "refresh" -> {
@@ -982,8 +983,6 @@ fun ForumPage(
                                 }
                             }
                         },
-                        backgroundColor = ExtendedTheme.colors.windowBackground,
-                        contentColor = ExtendedTheme.colors.primary,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .navigationBarsPadding()
@@ -991,7 +990,7 @@ fun ForumPage(
                                 end = DesignTokens.ContentPadding,
                                 bottom = if (showFilterCapsuleRow) DesignTokens.ForumFabBottomAboveCapsuleRow
                                 else DesignTokens.ForumFabBottomPlain,
-                            )
+                            ),
                     ) {
                         Icon(
                             imageVector = when (context.appPreferences.forumFabFunction) {
@@ -999,7 +998,8 @@ fun ForumPage(
                                 "back_to_top" -> Icons.Rounded.VerticalAlignTop
                                 else -> Icons.Rounded.Add
                             },
-                            contentDescription = null
+                            contentDescription = null,
+                            tint = ExtendedTheme.colors.primary,
                         )
                     }
                 }

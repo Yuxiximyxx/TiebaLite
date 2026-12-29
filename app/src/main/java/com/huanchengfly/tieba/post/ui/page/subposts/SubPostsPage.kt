@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -67,7 +66,6 @@ import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.LocalTopBarBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.SiblingTopBarBlurBand
 import com.huanchengfly.tieba.post.ui.miuix.SubpageTopBar
-import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -635,7 +633,6 @@ private fun SubPostsBottomBar(
     backdrop: LayerBackdrop?,
     onClickReply: () -> Unit,
 ) {
-    val dark = isDarkSurface()
     FloatingReplyCapsuleBar(backdrop = backdrop) {
         Avatar(
             data = StringUtil.getAvatarUrl(portrait),
@@ -647,10 +644,6 @@ private fun SubPostsBottomBar(
                 .weight(1f)
                 .heightIn(min = DesignTokens.InlineTouchTargetMin)
                 .clip(CircleShape)
-                .background(
-                    if (dark) Color.White.copy(alpha = 0.08f)
-                    else Color.Black.copy(alpha = 0.05f),
-                )
                 .debounceClickable(onClick = onClickReply)
                 .padding(horizontal = DesignTokens.ReplyCapsuleInnerHorizontalPadding, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
