@@ -43,8 +43,10 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 fun ConcernPage(
     viewModel: ConcernViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
     indicatorBottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(ConcernUiIntent.Refresh)
@@ -93,8 +95,13 @@ fun ConcernPage(
                 state = lazyListState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = bottomPadding),
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
             ) {
+                if (header != null) {
+                    item(key = "Header") {
+                        header()
+                    }
+                }
                 itemsIndexed(
                     items = data,
                     key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
@@ -153,7 +160,9 @@ fun ConcernPage(
         PullRefreshIndicator(
             refreshing = isRefreshing,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
             backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
             scale = true,

@@ -54,6 +54,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.common.theme.compose.Yellow
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
 import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
@@ -81,17 +82,24 @@ fun HotPage(
     viewModel: HotViewModel = pageViewModel()
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    HotPageContent(
-        viewModel = viewModel,
-        bottomPadding = navBottom + DesignTokens.NoDockBottomPadding,
-    )
+    SubpageScaffold(
+        title = stringResource(id = R.string.title_hot),
+    ) { topPadding ->
+        HotPageContent(
+            viewModel = viewModel,
+            topPadding = topPadding,
+            bottomPadding = navBottom + DesignTokens.NoDockBottomPadding,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun HotPageContent(
     viewModel: HotViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(HotUiIntent.Load)
@@ -134,8 +142,13 @@ fun HotPageContent(
         MyLazyColumn(
             modifier = Modifier
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = bottomPadding),
+            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         ) {
+            if (header != null) {
+                item(key = "Header") {
+                    header()
+                }
+            }
             if (topicList.isNotEmpty()) {
                 item(key = "TopicHeader") {
                     Container {
@@ -394,7 +407,9 @@ fun HotPageContent(
         PullRefreshIndicator(
             refreshing = isLoading,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
             backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
             scale = true,

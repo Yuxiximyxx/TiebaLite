@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.ui.page.main.notifications
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -19,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
@@ -69,7 +67,7 @@ fun NotificationsPage(
 @Composable
 fun NotificationsPage(
     initialTab: Int = 0,
-    topPadding: Dp = statusBarTopInset() + 68.dp,
+    topPadding: Dp = statusBarTopInset() + DesignTokens.MainTopBarHeight,
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = navBottom + if (GlassPrefs.floatingDockEnabled) {
@@ -99,34 +97,22 @@ private fun NotificationsContent(
     bottomPadding: Dp,
     indicatorBottomPadding: Dp,
 ) {
-    val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
-        stringResource(id = R.string.title_reply_me) to {
-            NotificationsListPage(
-                type = NotificationsType.ReplyMe,
-                bottomPadding = bottomPadding,
-                indicatorBottomPadding = indicatorBottomPadding,
-            )
-        },
-        stringResource(id = R.string.title_at_me) to {
-            NotificationsListPage(
-                type = NotificationsType.AtMe,
-                bottomPadding = bottomPadding,
-                indicatorBottomPadding = indicatorBottomPadding,
-            )
-        },
+    val labels = listOf(
+        stringResource(id = R.string.title_reply_me) to NotificationsType.ReplyMe,
+        stringResource(id = R.string.title_at_me) to NotificationsType.AtMe,
     )
-    val pagerState = rememberPagerState(initialPage = initialTab) { pages.size }
+    val pagerState = rememberPagerState(initialPage = initialTab) { labels.size }
     val coroutineScope = rememberCoroutineScope()
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val tabChipsHeader: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topPadding, bottom = 8.dp)
+                .padding(bottom = DesignTokens.TabChipsRowBottomGap)
                 .padding(horizontal = DesignTokens.ContentPadding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
         ) {
-            pages.forEachIndexed { index, (label, _) ->
+            labels.forEachIndexed { index, (label, _) ->
                 val selected = pagerState.currentPage == index
                 FilterChip(
                     backdrop = LocalPageBackdrop.current,
@@ -144,14 +130,20 @@ private fun NotificationsContent(
                 }
             }
         }
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            beyondViewportPageCount = 0,
-        ) { index ->
-            pages[index].second()
-        }
+    }
+
+    // Full-bleed pager so tab chips (§6.10 non-sticky) and notifications scroll under top bar blur band
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize(),
+        beyondViewportPageCount = 0,
+    ) { index ->
+        NotificationsListPage(
+            type = labels[index].second,
+            topPadding = topPadding,
+            bottomPadding = bottomPadding,
+            indicatorBottomPadding = indicatorBottomPadding,
+            header = tabChipsHeader,
+        )
     }
 }

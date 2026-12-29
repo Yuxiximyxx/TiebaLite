@@ -4,8 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -22,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.arch.GlobalEvent
@@ -30,7 +36,8 @@ import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -50,6 +57,8 @@ fun UserLikeForumPage(
     uid: Long,
     fluid: Boolean = false,
     enablePullRefresh: Boolean = false,
+    topPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     viewModel: UserLikeForumViewModel = pageViewModel(),
 ) {
     val navigator = LocalNavigator.current
@@ -97,53 +106,75 @@ fun UserLikeForumPage(
         viewModel.send(UserLikeForumUiIntent.Refresh(uid))
     }
 
-    StateScreen(
-        isEmpty = isEmpty,
-        isError = isError,
-        isLoading = isRefreshing,
-        onReload = {
-            viewModel.send(UserLikeForumUiIntent.Refresh(uid))
-        },
-        errorScreen = { ErrorScreen(error = error.getOrNull()) },
-    ) {
-        val pullRefreshState = rememberPullRefreshState(
-            refreshing = isRefreshing,
-            onRefresh = ::reload
-        )
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + DesignTokens.NoDockBottomPadding
 
-        val lazyListState = rememberLazyListState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = isEmpty,
+            isError = isError,
+            isLoading = isRefreshing,
+            onReload = {
+                viewModel.send(UserLikeForumUiIntent.Refresh(uid))
+            },
+            errorScreen = { ErrorScreen(error = error.getOrNull()) },
+        ) {
+            val pullRefreshState = rememberPullRefreshState(
+                refreshing = isRefreshing,
+                onRefresh = ::reload
+            )
 
-        val pullRefreshModifier =
-            if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
+            val lazyListState = rememberLazyListState()
 
-        Box(modifier = pullRefreshModifier) {
-            LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(UserLikeForumUiIntent.LoadMore(uid, currentPage))
-                },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState
-            ) {
-                UserLikeForumList(
-                    data = forums,
-                    fluid = fluid,
-                    onClickForum = { forumBean ->
-                        forumBean.name?.let {
-                            navigator.navigate(ForumPageDestination(it))
-                        }
+            val pullRefreshModifier =
+                if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
+
+            Box(modifier = pullRefreshModifier) {
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = {
+                        viewModel.send(UserLikeForumUiIntent.LoadMore(uid, currentPage))
                     },
-                    lazyListState = lazyListState
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                    indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
+                ) {
+                    UserLikeForumList(
+                        data = forums,
+                        fluid = fluid,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
+                        header = header,
+                        onClickForum = { forumBean ->
+                            forumBean.name?.let {
+                                navigator.navigate(ForumPageDestination(it))
+                            }
+                        },
+                        lazyListState = lazyListState
+                    )
+                }
+
+                PullRefreshIndicator(
+                    refreshing = isRefreshing,
+                    state = pullRefreshState,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                    backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
+                    contentColor = ExtendedTheme.colors.primary,
+                    scale = true,
                 )
             }
-
-            PullRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
-                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                contentColor = ExtendedTheme.colors.primary,
-            )
+        }
+        if (header != null && isEmpty) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = topPadding),
+            ) {
+                header()
+            }
         }
     }
 }
@@ -153,9 +184,20 @@ private fun UserLikeForumList(
     data: ImmutableList<UserLikeForumBean.ForumBean>,
     onClickForum: (UserLikeForumBean.ForumBean) -> Unit,
     fluid: Boolean = false,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
-    MyLazyColumn(state = lazyListState) {
+    MyLazyColumn(
+        state = lazyListState,
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+    ) {
+        if (header != null) {
+            item(key = "Header") {
+                header()
+            }
+        }
         items(
             items = data,
             key = { it.id }

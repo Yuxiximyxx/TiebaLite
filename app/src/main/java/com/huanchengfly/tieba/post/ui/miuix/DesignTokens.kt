@@ -99,6 +99,28 @@ object DesignTokens {
      */
     val ForumFabLiftAboveCapsuleRow = CapsuleRowGap + CapsuleRowTotalHeight + CapsuleRowGap - ScaffoldFabMargin
 
+    /**
+     * Standalone FAB bottom clearance above navigationBars when rendered outside Material Scaffold:
+     * With floating capsule row: CapsuleRowGap (12) + CapsuleRowTotalHeight (48) + CapsuleRowGap (12) = 72dp.
+     * Without capsule row: ScaffoldFabMargin (16dp).
+     */
+    val ForumFabBottomAboveCapsuleRow = CapsuleRowGap + CapsuleRowTotalHeight + CapsuleRowGap
+    val ForumFabBottomPlain = ScaffoldFabMargin
+
+    // ── Top bar layout & non-sticky tab header tokens (§1 / §6.6 / §6.10) ───────
+    /** MainPage 4-tab large-title header height below statusBars: 68dp */
+    val MainTopBarHeight = 68.dp
+    /**
+     * Horizontal safety padding for centered SubpageTopBar title so it never overlaps
+     * the left back button or right action button:
+     * ContentPadding (16) + TopBarCircleButtonSize (48) + ActionButtonGap (8) = 72dp.
+     */
+    val TopBarTitleHorizontalPadding = ContentPadding + TopBarCircleButtonSize + ActionButtonGap
+    /** Vertical gap below non-sticky filter-chip tab rows (Explore / Notifications / History / Search): 8dp */
+    val TabChipsRowBottomGap = 8.dp
+    /** Total height of a non-sticky filter-chip tab row: CapsuleRowHeight (36) + TabChipsRowBottomGap (8) = 44dp */
+    val TabChipsRowHeight = CapsuleRowHeight + TabChipsRowBottomGap
+
     // ── Reply capsule & floating overlay bottom clearances (§4.3 / §6.10) ──────
     /** Floating reply capsule height (ThreadPage & SubPostsPage): 52dp */
     val ReplyCapsuleHeight = 52.dp

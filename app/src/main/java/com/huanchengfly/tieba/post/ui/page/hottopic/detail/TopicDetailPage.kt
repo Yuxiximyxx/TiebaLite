@@ -1,15 +1,22 @@
 package com.huanchengfly.tieba.post.ui.page.hottopic.detail
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +30,6 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -37,13 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,20 +64,21 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
+import com.huanchengfly.tieba.post.ui.miuix.BlurTopBarScaffold
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.SubpageTopBar
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -79,6 +86,7 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
@@ -130,21 +138,23 @@ fun TopicDetailPage(
         prop1 = TopicDetailUiState::relateThread,
         initial = persistentListOf()
     )
-    val scaffoldState = rememberScaffoldState()
     val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
     val density = LocalDensity.current
+    val initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight
+    val initialTopBarHeightPx = with(density) { initialTopBarHeight.toPx() }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }
     var headerHeight by rememberSaveable {
         mutableFloatStateOf(
             with(density) {
-                (Sizes.Large + 16.dp * 2).toPx()
+                (initialTopBarHeight + Sizes.Large + 16.dp * 2).toPx()
             }
         )
     }
     val isShowTopBarArea by remember {
         derivedStateOf {
-            heightOffset.absoluteValue < headerHeight
+            heightOffset.absoluteValue < (headerHeight - initialTopBarHeightPx).coerceAtLeast(1f)
         }
     }
 
@@ -155,33 +165,30 @@ fun TopicDetailPage(
     }
 
     ProvideNavigator(navigator = navigator) {
-        StateScreen(
-            modifier = Modifier.fillMaxSize(),
-            isEmpty = topicInfo == null,
-            isLoading = isRefreshing,
-            isError = isError,
-            onReload = {
-                viewModel.send(
-                    TopicDetailUiIntent.Refresh(
-                        topicId,
-                        topicName,
-                        pageSize
-                    )
+        BlurTopBarScaffold(
+            initialTopBarHeight = initialTopBarHeight,
+            topBar = {
+                TopicToolbar(
+                    topicName = topicName,
+                    showTitle = topicInfo != null && !isShowTopBarArea,
                 )
             }
-        ) {
-            MyScaffold(
-                scaffoldState = scaffoldState,
-                backgroundColor = Color.Transparent,
+        ) { topPadding ->
+            StateScreen(
                 modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    TopicToolbar(
-                        topicName = topicName,
-                        showTitle = !isShowTopBarArea,
-                        topicId = topicId
+                isEmpty = topicInfo == null,
+                isLoading = isRefreshing,
+                isError = isError,
+                onReload = {
+                    viewModel.send(
+                        TopicDetailUiIntent.Refresh(
+                            topicId,
+                            topicName,
+                            pageSize
+                        )
                     )
                 }
-            ) { contentPadding ->
+            ) {
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
                     if (isFakeLoading) {
@@ -192,6 +199,21 @@ fun TopicDetailPage(
 
                 PullToRefreshLayout(
                     refreshing = isFakeLoading,
+                    indicator = { isRefreshingNow, willLoad ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = topPadding + 8.dp),
+                        ) {
+                            Text(
+                                text = if (isRefreshingNow || willLoad)
+                                    stringResource(id = R.string.release_to_refresh)
+                                else stringResource(id = R.string.pull_down_to_refresh),
+                                modifier = Modifier.align(Alignment.Center),
+                                style = MaterialTheme.typography.caption,
+                            )
+                        }
+                    },
                     onRefresh = {
                         viewModel.send(
                             TopicDetailUiIntent.Refresh(
@@ -242,7 +264,7 @@ fun TopicDetailPage(
 
                     Box(
                         modifier = Modifier
-                            .padding(contentPadding)
+                            .fillMaxSize()
                             .nestedScroll(headerNestedScrollConnection)
                     ) {
                         Column {
@@ -273,7 +295,12 @@ fun TopicDetailPage(
                                             it,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(16.dp)
+                                                .padding(
+                                                    top = topPadding + 16.dp,
+                                                    start = 16.dp,
+                                                    end = 16.dp,
+                                                    bottom = 16.dp,
+                                                )
                                         )
                                     }
                                 }
@@ -301,11 +328,13 @@ fun TopicDetailPage(
                                 },
                                 lazyListState = lazyListState,
                                 loadEnd = loadMoreEnd,
+                                indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
                             ) {
                                 MyLazyColumn(
                                     state = lazyListState,
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(bottom = navBottom + DesignTokens.NoDockBottomPadding),
                                 ) {
                                     itemsIndexed(
                                         items = relateThread,
@@ -375,24 +404,26 @@ fun TopicDetailPage(
 private fun TopicToolbar(
     topicName: String,
     showTitle: Boolean,
-    topicId: Long? = null,
 ) {
     val navigator = LocalNavigator.current
-    Toolbar(
-        title = {
-            if (showTitle) Text(
-                text = stringResource(
-                    id = R.string.title_topic,
-                    topicName
+    SubpageTopBar(
+        titleContent = {
+            AnimatedVisibility(
+                visible = showTitle,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                top.yukonga.miuix.kmp.basic.Text(
+                    text = stringResource(id = R.string.title_topic, topicName),
+                    style = MiuixTheme.textStyles.title3,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            )
+            }
         },
-        navigationIcon = {
-            BackNavigationIcon(onBackPressed = {
-                val navigateUp =
-                    navigator.navigateUp()
-            })
-        }
+        onBack = { navigator.navigateUp() },
     )
 }
 

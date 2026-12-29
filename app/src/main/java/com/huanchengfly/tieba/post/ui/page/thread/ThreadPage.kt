@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
@@ -50,7 +51,9 @@ import com.huanchengfly.tieba.post.ui.miuix.GlassDialogRegistry
 import com.huanchengfly.tieba.post.ui.miuix.GlassHelp
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.SiblingTopBarBlurBand
 import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.page.reply.FloatingGlassReplyOverlay
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -66,6 +69,8 @@ import androidx.compose.material.ModalBottomSheetLayout
 import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.SnackbarDuration
+import androidx.compose.material.SnackbarHost
+import androidx.compose.material.SnackbarHostState
 import androidx.compose.material.SnackbarResult
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
@@ -90,7 +95,6 @@ import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.rememberModalBottomSheetState
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -174,16 +178,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.OriginThreadCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextWithMinWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
@@ -495,7 +498,7 @@ fun ThreadPage(
         )
         viewModel.initialized = true
     }
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val data by viewModel.uiState.collectPartialAsState(
         prop1 = ThreadUiState::data,
         initial = persistentListOf()
@@ -678,12 +681,12 @@ fun ThreadPage(
         }
     }
     viewModel.onEvent<ThreadUiEvent.AddFavoriteSuccess> {
-        scaffoldState.snackbarHostState.showSnackbar(
+        snackbarHostState.showSnackbar(
             context.getString(R.string.message_add_favorite_success, it.floor)
         )
     }
     viewModel.onEvent<ThreadUiEvent.RemoveFavoriteSuccess> {
-        scaffoldState.snackbarHostState.showSnackbar(
+        snackbarHostState.showSnackbar(
             context.getString(R.string.message_remove_favorite_success)
         )
     }
@@ -828,7 +831,7 @@ fun ThreadPage(
 
     LaunchedEffect(Unit) {
         if (from == ThreadPageFrom.FROM_STORE && extra is ThreadPageFromStoreExtra && extra.maxPid != postId) {
-            val result = scaffoldState.snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showSnackbar(
                 context.getString(R.string.message_store_thread_update, extra.maxFloor),
                 context.getString(R.string.button_load_new),
                 SnackbarDuration.Long
@@ -1248,6 +1251,8 @@ fun ThreadPage(
     val threadContentBackdrop = rememberLayerBackdrop()
     val activeThreadPageBackdrop = if (GlassPrefs.glassEnabled) threadPageBackdrop else null
     val activeThreadBackdrop = if (GlassPrefs.glassEnabled) threadContentBackdrop else null
+    val topBarTotalHeight = statusBarTopInset() + DesignTokens.TopBarHeight
+    val surfaceColor = ExtendedTheme.colors.background
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listBottomPadding = navBottom + DesignTokens.ReplyCapsuleBottomPadding
     val loadMoreIndicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorBottomAboveReplyCapsule
@@ -1276,9 +1281,16 @@ fun ThreadPage(
     }
 
     ProvideNavigator(navigator = navigator) {
-        CompositionLocalProvider(LocalContentBackdrop provides activeThreadBackdrop) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Flat background backdrop for TopBar glass buttons inside content subtree (zero self-ref!)
+        CompositionLocalProvider(
+            LocalContentBackdrop provides activeThreadBackdrop,
+            LocalSnackbarHostState provides snackbarHostState,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(surfaceColor),
+            ) {
+                // Layer 0: Flat page background backdrop for TopBar glass buttons (zero self-ref!)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1286,15 +1298,17 @@ fun ThreadPage(
                             if (activeThreadPageBackdrop != null) Modifier.layerBackdrop(activeThreadPageBackdrop)
                             else Modifier,
                         )
-                        .background(ExtendedTheme.colors.background),
+                        .background(surfaceColor),
                 )
+                // Layer 1: Scrollable content recording layer ONLY (NO top bar, NO blur band, NO bottom capsule)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
                             if (activeThreadBackdrop != null) Modifier.layerBackdrop(activeThreadBackdrop)
                             else Modifier,
-                        ),
+                        )
+                        .background(surfaceColor),
                 ) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -1320,34 +1334,11 @@ fun ThreadPage(
                 )
             }
         ) {
-            MyScaffold(
-                scaffoldState = scaffoldState,
-                topBar = {
-                    TopBar(
-                        forum = forum,
-                        totalFloors = totalFloors,
-                        isCollected = isCollected,
-                        backdrop = activeThreadPageBackdrop,
-                        onBack = { navigator.navigateUp() },
-                        onForumClick = {
-                            val forumName = forum?.get { name }
-                            if (forumName != null) navigator.navigate(
-                                ForumPageDestination(forumName)
-                            )
-                        },
-                        onCollectClick = onToggleCollect,
-                        onMenuClick = {
-                            if (bottomSheetState.isVisible) closeBottomSheet()
-                            else openBottomSheet()
-                        },
-                    )
-                },
-            ) { paddingValues ->
-                ModalBottomSheetLayout(
-                    sheetState = bottomSheetState,
-                    sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-                    sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
-                    sheetContent = {
+            ModalBottomSheetLayout(
+                sheetState = bottomSheetState,
+                sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
+                sheetContent = {
                         ThreadMenu(
                             isSeeLz = isSeeLz,
                             isCollected = isCollected,
@@ -1462,9 +1453,7 @@ fun ThreadPage(
                         )
                     },
                     scrimColor = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     Box(
                         modifier = Modifier
@@ -1517,7 +1506,7 @@ fun ThreadPage(
                             MyLazyColumn(
                                 state = lazyListState,
                                 modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(bottom = listBottomPadding),
+                                contentPadding = PaddingValues(top = topBarTotalHeight, bottom = listBottomPadding),
                             ) {
                                 item(key = "FirstPost") {
                                     if (firstPost != null) {
@@ -1613,7 +1602,7 @@ fun ThreadPage(
                                         }
                                     }
                                 }
-                                stickyHeader(key = "ThreadHeader") {
+                                item(key = "ThreadHeader") {
                                     Container {
                                         Row(
                                             modifier = Modifier
@@ -1844,19 +1833,50 @@ fun ThreadPage(
                         PullRefreshIndicator(
                             refreshing = isRefreshing,
                             state = pullRefreshState,
-                            modifier = Modifier.align(Alignment.TopCenter),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = topBarTotalHeight),
                             backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
                             contentColor = ExtendedTheme.colors.primary,
                             scale = true,
                         )
                     }
                 }
-            }
         }
                 } // end contentBackdrop recording layer
 
-                // Sibling overlay 1: floating liquid glass reply capsule (§2.4, Batch A #1/#4)
-                val showBottomCapsule = !bottomSheetState.isVisible &&
+                // Layer 2A: Sibling progressive 24dp Kyant top bar blur band sampling threadContentBackdrop (§6.6)
+                SiblingTopBarBlurBand(
+                    height = topBarTotalHeight,
+                    contentBackdrop = activeThreadBackdrop,
+                    surfaceColor = surfaceColor,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
+                // Layer 2B: Crisp thread TopBar sitting ABOVE blur band; glass buttons sample activeThreadPageBackdrop
+                TopBar(
+                    forum = forum,
+                    totalFloors = totalFloors,
+                    isCollected = isCollected,
+                    backdrop = activeThreadPageBackdrop,
+                    onBack = { navigator.navigateUp() },
+                    onForumClick = {
+                        val forumName = forum?.get { name }
+                        if (forumName != null) navigator.navigate(
+                            ForumPageDestination(forumName)
+                        )
+                    },
+                    onCollectClick = onToggleCollect,
+                    onMenuClick = {
+                        if (bottomSheetState.isVisible) closeBottomSheet()
+                        else openBottomSheet()
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
+                // Layer 2C: Floating liquid glass reply capsule (§2.4, Batch A #1/#4)
+                val showBottomCapsule = !isEmpty &&
+                    !bottomSheetState.isVisible &&
                     replyOverlayArgs == null &&
                     !imeVisible &&
                     GlassHelp.current == null &&
@@ -1894,6 +1914,17 @@ fun ThreadPage(
                         )
                     }
                 }
+
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(
+                            bottom = if (showBottomCapsule) DesignTokens.LoadMoreIndicatorBottomAboveReplyCapsule
+                            else DesignTokens.NoDockBottomPadding,
+                        ),
+                )
 
                 // Sibling overlay 2: in-page floating liquid glass reply editor (§2.5, 整改清单 #4)
                 FloatingGlassReplyOverlay(

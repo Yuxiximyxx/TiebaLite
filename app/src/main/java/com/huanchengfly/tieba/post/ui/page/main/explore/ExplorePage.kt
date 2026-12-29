@@ -3,7 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.main.explore
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -21,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
@@ -43,18 +41,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private data class ExploreTabItem(
     val id: String,
     val label: String,
-    val content: @Composable () -> Unit,
 )
 
 /**
  * 动态 tab: restores all 3 original sub-tabs (关注 / 推荐 / 热门).
- * Content sits inside MainPage's contentBackdrop so scrolling passes cleanly underneath
- * MainPage's sibling 24dp progressive top bar blur band!
+ * Content sits inside MainPage's contentBackdrop so both the non-sticky tab chips row (§6.10)
+ * and feed items scroll cleanly underneath MainPage's sibling 24dp progressive top bar blur band.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExplorePage(
-    topPadding: Dp = statusBarTopInset() + 68.dp,
+    topPadding: Dp = statusBarTopInset() + DesignTokens.MainTopBarHeight,
 ) {
     val account = LocalAccount.current
     val loggedIn = remember(account) { account != null }
@@ -74,31 +71,13 @@ fun ExplorePage(
         DesignTokens.LoadMoreIndicatorBottomAboveStandardNavBar
     }
 
-    val pages = remember(loggedIn, concernLabel, personalizedLabel, hotLabel, bottomPadding, indicatorBottomPadding) {
+    val pages = remember(loggedIn, concernLabel, personalizedLabel, hotLabel) {
         buildList {
             if (loggedIn) {
-                add(
-                    ExploreTabItem("concern", concernLabel) {
-                        ConcernPage(
-                            bottomPadding = bottomPadding,
-                            indicatorBottomPadding = indicatorBottomPadding,
-                        )
-                    }
-                )
+                add(ExploreTabItem("concern", concernLabel))
             }
-            add(
-                ExploreTabItem("personalized", personalizedLabel) {
-                    PersonalizedPage(
-                        bottomPadding = bottomPadding,
-                        indicatorBottomPadding = indicatorBottomPadding,
-                    )
-                }
-            )
-            add(
-                ExploreTabItem("hot", hotLabel) {
-                    HotPageContent(bottomPadding = bottomPadding)
-                }
-            )
+            add(ExploreTabItem("personalized", personalizedLabel))
+            add(ExploreTabItem("hot", hotLabel))
         }
     }
     val pagerState = rememberPagerState(initialPage = if (loggedIn) 1 else 0) { pages.size }
@@ -109,48 +88,65 @@ fun ExplorePage(
         coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(current.id))
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Full-bleed pager so feed items scroll right under MainPage's progressive blur band
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = topPadding, bottom = 8.dp)
-                    .padding(horizontal = DesignTokens.ContentPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                pages.forEachIndexed { index, item ->
-                    val selected = pagerState.currentPage == index
-                    FilterChip(
-                        backdrop = LocalPageBackdrop.current,
-                        selected = selected,
-                        onClick = {
-                            coroutineScope.launch {
-                                if (pagerState.currentPage == index) {
-                                    emitGlobalEvent(GlobalEvent.Refresh(item.id))
-                                } else {
-                                    pagerState.animateScrollToPage(index)
-                                }
+    val tabChipsHeader: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = DesignTokens.TabChipsRowBottomGap)
+                .padding(horizontal = DesignTokens.ContentPadding),
+            horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
+        ) {
+            pages.forEachIndexed { index, item ->
+                val selected = pagerState.currentPage == index
+                FilterChip(
+                    backdrop = LocalPageBackdrop.current,
+                    selected = selected,
+                    onClick = {
+                        coroutineScope.launch {
+                            if (pagerState.currentPage == index) {
+                                emitGlobalEvent(GlobalEvent.Refresh(item.id))
+                            } else {
+                                pagerState.animateScrollToPage(index)
                             }
-                        },
-                    ) {
-                        Text(
-                            text = item.label,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            color = if (selected) Color.White else MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                        }
+                    },
+                ) {
+                    Text(
+                        text = item.label,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (selected) Color.White else MiuixTheme.colorScheme.onSurface,
+                    )
                 }
             }
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                beyondViewportPageCount = 0,
-            ) { index ->
-                pages[index].content()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Full-bleed pager so tab chips and feed items scroll right under MainPage's progressive blur band
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 0,
+        ) { index ->
+            when (pages[index].id) {
+                "concern" -> ConcernPage(
+                    topPadding = topPadding,
+                    bottomPadding = bottomPadding,
+                    indicatorBottomPadding = indicatorBottomPadding,
+                    header = tabChipsHeader,
+                )
+                "personalized" -> PersonalizedPage(
+                    topPadding = topPadding,
+                    bottomPadding = bottomPadding,
+                    indicatorBottomPadding = indicatorBottomPadding,
+                    header = tabChipsHeader,
+                )
+                else -> HotPageContent(
+                    topPadding = topPadding,
+                    bottomPadding = bottomPadding,
+                    header = tabChipsHeader,
+                )
             }
         }
     }

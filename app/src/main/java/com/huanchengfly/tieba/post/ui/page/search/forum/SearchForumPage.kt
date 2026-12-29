@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchForumBean
@@ -38,7 +40,8 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
@@ -58,6 +61,9 @@ import kotlinx.collections.immutable.persistentListOf
 fun SearchForumPage(
     keyword: String,
     viewModel: SearchForumViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val navigator = LocalNavigator.current
     LazyLoad(loaded = viewModel.initialized) {
@@ -115,80 +121,102 @@ fun SearchForumPage(
         }
     }
 
-    StateScreen(
-        modifier = Modifier.fillMaxSize(),
-        isEmpty = isEmpty,
-        isError = error != null,
-        isLoading = isRefreshing,
-        onReload = { viewModel.send(SearchForumUiIntent.Refresh(keyword)) },
-        errorScreen = {
-            error?.let {
-                val (e) = it
-                ErrorScreen(error = e)
+    Box(modifier = Modifier.fillMaxSize()) {
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = isEmpty,
+            isError = error != null,
+            isLoading = isRefreshing,
+            onReload = { viewModel.send(SearchForumUiIntent.Refresh(keyword)) },
+            errorScreen = {
+                error?.let {
+                    val (e) = it
+                    ErrorScreen(error = e)
+                }
+            }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullRefresh(pullRefreshState)
+            ) {
+                MyLazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+                ) {
+                    if (header != null) {
+                        item(key = "Header") {
+                            header()
+                        }
+                    }
+                    if (showExactMatchResult) {
+                        item(key = "ExactMatchHeader") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ExtendedTheme.colors.background)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Chip(
+                                    text = stringResource(id = R.string.title_exact_match),
+                                    invertColor = true
+                                )
+                            }
+                        }
+                        item(key = "ExactMatch") {
+                            SearchForumItem(
+                                item = exactMatchForum!!,
+                                onClick = {
+                                    navigator.navigate(ForumPageDestination(exactMatchForum!!.forumName.orEmpty()))
+                                }
+                            )
+                        }
+                    }
+                    if (showFuzzyMatchResult) {
+                        item(key = "FuzzyMatchHeader") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ExtendedTheme.colors.background)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Chip(
+                                    text = stringResource(id = R.string.title_fuzzy_match),
+                                    invertColor = false
+                                )
+                            }
+                        }
+                        items(fuzzyMatchForumList) {
+                            SearchForumItem(
+                                item = it,
+                                onClick = {
+                                    navigator.navigate(ForumPageDestination(it.forumName.orEmpty()))
+                                }
+                            )
+                        }
+                    }
+                }
+
+                PullRefreshIndicator(
+                    refreshing = isRefreshing,
+                    state = pullRefreshState,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                    backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
+                    contentColor = ExtendedTheme.colors.primary,
+                    scale = true,
+                )
             }
         }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pullRefresh(pullRefreshState)
-        ) {
-            MyLazyColumn(modifier = Modifier.fillMaxSize()) {
-                if (showExactMatchResult) {
-                    stickyHeader(key = "ExactMatchHeader") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Chip(
-                                text = stringResource(id = R.string.title_exact_match),
-                                invertColor = true
-                            )
-                        }
-                    }
-                    item(key = "ExactMatch") {
-                        SearchForumItem(
-                            item = exactMatchForum!!,
-                            onClick = {
-                                navigator.navigate(ForumPageDestination(exactMatchForum!!.forumName.orEmpty()))
-                            }
-                        )
-                    }
-                }
-                if (showFuzzyMatchResult) {
-                    stickyHeader(key = "FuzzyMatchHeader") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Chip(
-                                text = stringResource(id = R.string.title_fuzzy_match),
-                                invertColor = false
-                            )
-                        }
-                    }
-                    items(fuzzyMatchForumList) {
-                        SearchForumItem(
-                            item = it,
-                            onClick = {
-                                navigator.navigate(ForumPageDestination(it.forumName.orEmpty()))
-                            }
-                        )
-                    }
-                }
+        if (header != null && isEmpty) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
+            ) {
+                header()
             }
-
-            PullRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
-                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                contentColor = ExtendedTheme.colors.primary,
-            )
         }
     }
 

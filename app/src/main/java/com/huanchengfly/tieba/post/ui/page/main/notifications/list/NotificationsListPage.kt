@@ -58,8 +58,10 @@ fun NotificationsListPage(
         NotificationsType.ReplyMe -> pageViewModel<NotificationsListUiIntent, ReplyMeListViewModel>()
         NotificationsType.AtMe -> pageViewModel<NotificationsListUiIntent, AtMeListViewModel>()
     },
+    topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
     indicatorBottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(NotificationsListUiIntent.Refresh)
@@ -103,9 +105,14 @@ fun NotificationsListPage(
             indicatorBottomPadding = indicatorBottomPadding,
         ) {
             MyLazyColumn(
-                contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 4.dp),
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 4.dp),
                 state = lazyListState,
             ) {
+                if (header != null) {
+                    item(key = "Header") {
+                        header()
+                    }
+                }
                 items(
                     items = data,
                     key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
@@ -235,7 +242,9 @@ fun NotificationsListPage(
         PullRefreshIndicator(
             refreshing = isRefreshing,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
             backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
             scale = true,

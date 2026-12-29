@@ -5,9 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -40,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -48,17 +53,16 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -143,116 +147,105 @@ fun FollowListPage(
         }
     }
 
-    MyScaffold(
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_follow_list),
-                        style = MaterialTheme.typography.h6,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        }
-    ) { contentPaddings ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPaddings)
-        ) {
-            FollowListHeader(
-                filter = filter,
-                onFilterChange = { filter = it },
-                totalFollowNum = totalFollowNum,
-                tipsText = tipsText,
-                showFilter = showActions,
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + DesignTokens.NoDockBottomPadding
+
+    SubpageScaffold(
+        title = stringResource(id = R.string.title_follow_list),
+        onBack = { navigator.navigateUp() },
+    ) { topPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            StateScreen(
+                modifier = Modifier.fillMaxSize(),
+                isEmpty = isEmpty,
+                isError = isError,
+                isLoading = isRefreshing,
+                onReload = ::refresh,
+                errorScreen = { ErrorScreen(error = error.getOrNull()) },
             ) {
-                StateScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    isEmpty = isEmpty,
-                    isError = isError,
-                    isLoading = isRefreshing,
-                    onReload = ::refresh,
-                    errorScreen = { ErrorScreen(error = error.getOrNull()) },
+                val pullRefreshState = rememberPullRefreshState(
+                    refreshing = isRefreshing,
+                    onRefresh = ::refresh
+                )
+                val lazyListState = rememberLazyListState()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pullRefresh(pullRefreshState)
                 ) {
-                    val pullRefreshState = rememberPullRefreshState(
-                        refreshing = isRefreshing,
-                        onRefresh = ::refresh
-                    )
-                    val lazyListState = rememberLazyListState()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pullRefresh(pullRefreshState)
+                    LoadMoreLayout(
+                        isLoading = isLoadingMore,
+                        onLoadMore = {
+                            if (hasMore) {
+                                if (showActions) {
+                                    viewModel.send(FollowListUiIntent.LoadMore(currentPage))
+                                } else {
+                                    viewModel.send(FollowListUiIntent.LoadMore(currentPage, uid))
+                                }
+                            }
+                        },
+                        loadEnd = !hasMore,
+                        lazyListState = lazyListState,
+                        indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
                     ) {
-                        LoadMoreLayout(
-                            isLoading = isLoadingMore,
-                            onLoadMore = {
-                                if (hasMore) {
-                                    if (showActions) {
-                                        viewModel.send(FollowListUiIntent.LoadMore(currentPage))
-                                    } else {
-                                        viewModel.send(FollowListUiIntent.LoadMore(currentPage, uid))
-                                    }
+                        FollowList(
+                            data = displayUsers,
+                            unfollowedIds = unfollowedIds,
+                            showButton = showActions,
+                            topPadding = topPadding,
+                            bottomPadding = bottomPadding,
+                            header = {
+                                FollowListHeader(
+                                    filter = filter,
+                                    onFilterChange = { filter = it },
+                                    totalFollowNum = totalFollowNum,
+                                    tipsText = tipsText,
+                                    showFilter = showActions,
+                                )
+                            },
+                            onUnfollow = { item ->
+                                val portrait = item.portrait
+                                val tbs = AccountUtil.getAccountInfo { this.tbs }
+                                if (portrait != null && tbs != null) {
+                                    viewModel.send(
+                                        FollowListUiIntent.Unfollow(
+                                            item.id,
+                                            portrait,
+                                            tbs
+                                        )
+                                    )
                                 }
                             },
-                            loadEnd = !hasMore,
+                            onFollow = { item ->
+                                val portrait = item.portrait
+                                val tbs = AccountUtil.getAccountInfo { this.tbs }
+                                if (portrait != null && tbs != null) {
+                                    viewModel.send(
+                                        FollowListUiIntent.Follow(
+                                            item.id,
+                                            portrait,
+                                            tbs
+                                        )
+                                    )
+                                }
+                            },
+                            onClick = { item ->
+                                navigator.navigate(UserProfilePageDestination(item.id))
+                            },
                             lazyListState = lazyListState
-                        ) {
-                            FollowList(
-                                data = displayUsers,
-                                unfollowedIds = unfollowedIds,
-                                showButton = showActions,
-                                onUnfollow = { item ->
-                                    val portrait = item.portrait
-                                    val tbs = AccountUtil.getAccountInfo { this.tbs }
-                                    if (portrait != null && tbs != null) {
-                                        viewModel.send(
-                                            FollowListUiIntent.Unfollow(
-                                                item.id,
-                                                portrait,
-                                                tbs
-                                            )
-                                        )
-                                    }
-                                },
-                                onFollow = { item ->
-                                    val portrait = item.portrait
-                                    val tbs = AccountUtil.getAccountInfo { this.tbs }
-                                    if (portrait != null && tbs != null) {
-                                        viewModel.send(
-                                            FollowListUiIntent.Follow(
-                                                item.id,
-                                                portrait,
-                                                tbs
-                                            )
-                                        )
-                                    }
-                                },
-                                onClick = { item ->
-                                    navigator.navigate(UserProfilePageDestination(item.id))
-                                },
-                                lazyListState = lazyListState
-                            )
-                        }
-
-                        PullRefreshIndicator(
-                            refreshing = isRefreshing,
-                            state = pullRefreshState,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                            contentColor = ExtendedTheme.colors.primary,
                         )
                     }
+
+                    PullRefreshIndicator(
+                        refreshing = isRefreshing,
+                        state = pullRefreshState,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = topPadding),
+                        backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
+                        contentColor = ExtendedTheme.colors.primary,
+                        scale = true,
+                    )
                 }
             }
         }
@@ -350,12 +343,23 @@ private fun FollowList(
     data: List<FollowListBean.FollowUserBean>,
     unfollowedIds: Set<Long>,
     showButton: Boolean = true,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     onUnfollow: (FollowListBean.FollowUserBean) -> Unit,
     onFollow: (FollowListBean.FollowUserBean) -> Unit,
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
-    MyLazyColumn(state = lazyListState) {
+    MyLazyColumn(
+        state = lazyListState,
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+    ) {
+        if (header != null) {
+            item(key = "FollowListHeader") {
+                header()
+            }
+        }
         items(
             items = data,
             key = { it.id }

@@ -1,7 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.search.thread
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
@@ -14,11 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -38,6 +43,10 @@ fun SearchThreadPage(
     keyword: String,
     initialSortType: Int = SearchThreadSortType.SORT_TYPE_NEWEST,
     viewModel: SearchThreadViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    indicatorBottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val navigator = LocalNavigator.current
     LazyLoad(loaded = viewModel.initialized) {
@@ -105,64 +114,86 @@ fun SearchThreadPage(
         viewModel.send(SearchThreadUiIntent.Refresh(it.keyword, sortType))
     }
 
-    StateScreen(
-        modifier = Modifier.fillMaxSize(),
-        isEmpty = isEmpty,
-        isError = error != null,
-        isLoading = isRefreshing,
-        onReload = { viewModel.send(SearchThreadUiIntent.Refresh(keyword, sortType)) },
-        errorScreen = {
-            error?.let {
-                val (e) = it
-                ErrorScreen(error = e)
+    Box(modifier = Modifier.fillMaxSize()) {
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = isEmpty,
+            isError = error != null,
+            isLoading = isRefreshing,
+            onReload = { viewModel.send(SearchThreadUiIntent.Refresh(keyword, sortType)) },
+            errorScreen = {
+                error?.let {
+                    val (e) = it
+                    ErrorScreen(error = e)
+                }
             }
-        }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pullRefresh(pullRefreshState)
         ) {
-            LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(
-                        SearchThreadUiIntent.LoadMore(keyword, currentPage, sortType)
-                    )
-                },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState,
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullRefresh(pullRefreshState)
             ) {
-                SearchThreadList(
-                    data = data,
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = {
+                        viewModel.send(
+                            SearchThreadUiIntent.LoadMore(keyword, currentPage, sortType)
+                        )
+                    },
+                    loadEnd = !hasMore,
                     lazyListState = lazyListState,
-                    onItemClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                threadId = it.tid.toLong()
+                    indicatorBottomPadding = indicatorBottomPadding,
+                ) {
+                    SearchThreadList(
+                        data = data,
+                        lazyListState = lazyListState,
+                        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+                        onItemClick = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    threadId = it.tid.toLong()
+                                )
                             )
-                        )
-                    },
-                    onItemUserClick = {
-                        if(!it.userId.isNullOrEmpty())navigator.navigate(UserProfilePageDestination(it.userId.toLong()))
-                    },
-                    onItemForumClick = {
-                        navigator.navigate(
-                            ForumPageDestination(
-                                it.forumName
+                        },
+                        onItemUserClick = {
+                            if(!it.userId.isNullOrEmpty())navigator.navigate(UserProfilePageDestination(it.userId.toLong()))
+                        },
+                        onItemForumClick = {
+                            navigator.navigate(
+                                ForumPageDestination(
+                                    it.forumName
+                                )
                             )
-                        )
-                    },
-                    searchKeyword = keyword,
-                )
+                        },
+                        searchKeyword = keyword,
+                    ) {
+                        if (header != null) {
+                            item(key = "Header") {
+                                header()
+                            }
+                        }
+                    }
+                }
 
                 PullRefreshIndicator(
                     refreshing = isRefreshing,
                     state = pullRefreshState,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                    backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
                     contentColor = ExtendedTheme.colors.primary,
+                    scale = true,
                 )
+            }
+        }
+        if (header != null && isEmpty) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
+            ) {
+                header()
             }
         }
     }

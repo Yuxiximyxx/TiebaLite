@@ -85,8 +85,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun PersonalizedPage(
     viewModel: PersonalizedViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
     indicatorBottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(PersonalizedUiIntent.Refresh)
@@ -172,104 +174,120 @@ fun PersonalizedPage(
 //            }
 //        }
 //    }
-    StateScreen(
-        modifier = Modifier.fillMaxSize(),
-        isEmpty = isEmpty,
-        isError = isError,
-        isLoading = isRefreshing,
-        onReload = { viewModel.send(PersonalizedUiIntent.Refresh) },
-        errorScreen = {
-            error?.let {
-                ErrorScreen(
-                    error = it.get()
+    Box(modifier = Modifier.fillMaxSize()) {
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = isEmpty,
+            isError = isError,
+            isLoading = isRefreshing,
+            onReload = { viewModel.send(PersonalizedUiIntent.Refresh) },
+            errorScreen = {
+                error?.let {
+                    ErrorScreen(
+                        error = it.get()
+                    )
+                }
+            }
+        ) {
+            Box(modifier = Modifier.pullRefresh(pullRefreshState)) {
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
+                    loadEnd = false,
+                    lazyListState = lazyListState,
+                    isEmpty = data.isEmpty(),
+                    indicatorBottomPadding = indicatorBottomPadding,
+                ) {
+                    FeedList(
+                        state = lazyListState,
+                        dataProvider = { data },
+                        refreshPositionProvider = { refreshPosition },
+                        hiddenThreadIdsProvider = { hiddenThreadIds },
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
+                        header = header,
+                        onItemClick = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    it.id,
+                                    it.forumId,
+                                    threadInfo = it
+                                )
+                            )
+                        },
+                        onItemReplyClick = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    it.id,
+                                    it.forumId,
+                                    scrollToReply = true
+                                )
+                            )
+                        },
+                        onAgree = {
+                            viewModel.send(
+                                PersonalizedUiIntent.Agree(
+                                    it.threadId,
+                                    it.firstPostId,
+                                    it.agree?.hasAgree ?: 0
+                                )
+                            )
+                        },
+                        onDislike = { item, clickTime, reasons ->
+                            viewModel.send(
+                                PersonalizedUiIntent.Dislike(
+                                    item.forumInfo?.id ?: 0,
+                                    item.threadId,
+                                    reasons,
+                                    clickTime
+                                )
+                            )
+                        },
+                        onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) },
+                        onOpenForum = { navigator.navigate(ForumPageDestination(it)) },
+                        onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) }
+                    )
+                }
+
+                PullRefreshIndicator(
+                    refreshing = isRefreshing,
+                    state = pullRefreshState,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                    backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
+                    contentColor = ExtendedTheme.colors.primary,
+                    scale = true,
                 )
+
+                AnimatedVisibility(
+                    visible = showRefreshTip,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = slideOutVertically() + fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    RefreshTip(refreshCount = refreshCount, topPadding = topPadding)
+                }
             }
         }
-    ) {
-        Box(modifier = Modifier.pullRefresh(pullRefreshState)) {
-            LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
-                loadEnd = false,
-                lazyListState = lazyListState,
-                isEmpty = data.isEmpty(),
-                indicatorBottomPadding = indicatorBottomPadding,
+        // Keep tab chips reachable when StateScreen shows loading/empty/error instead of FeedList
+        if (header != null && isEmpty) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
             ) {
-                FeedList(
-                    state = lazyListState,
-                    dataProvider = { data },
-                    refreshPositionProvider = { refreshPosition },
-                    hiddenThreadIdsProvider = { hiddenThreadIds },
-                    bottomPadding = bottomPadding,
-                    onItemClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.id,
-                                it.forumId,
-                                threadInfo = it
-                            )
-                        )
-                    },
-                    onItemReplyClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.id,
-                                it.forumId,
-                                scrollToReply = true
-                            )
-                        )
-                    },
-                    onAgree = {
-                        viewModel.send(
-                            PersonalizedUiIntent.Agree(
-                                it.threadId,
-                                it.firstPostId,
-                                it.agree?.hasAgree ?: 0
-                            )
-                        )
-                    },
-                    onDislike = { item, clickTime, reasons ->
-                        viewModel.send(
-                            PersonalizedUiIntent.Dislike(
-                                item.forumInfo?.id ?: 0,
-                                item.threadId,
-                                reasons,
-                                clickTime
-                            )
-                        )
-                    },
-                    onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) },
-                    onOpenForum = { navigator.navigate(ForumPageDestination(it)) },
-                    onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) }
-                )
-            }
-
-            PullRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
-                backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
-                contentColor = ExtendedTheme.colors.primary,
-                scale = true,
-            )
-
-            AnimatedVisibility(
-                visible = showRefreshTip,
-                enter = fadeIn() + slideInVertically(),
-                exit = slideOutVertically() + fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter)
-            ) {
-                RefreshTip(refreshCount = refreshCount)
+                header()
             }
         }
     }
 }
 
 @Composable
-private fun BoxScope.RefreshTip(refreshCount: Int) {
+private fun BoxScope.RefreshTip(refreshCount: Int, topPadding: Dp = 0.dp) {
     Box(
         modifier = Modifier
-            .padding(top = 72.dp)
+            .padding(top = topPadding + DesignTokens.CardGap)
             .clip(RoundedCornerShape(100))
             .background(
                 color = ExtendedTheme.colors.primary,
@@ -291,7 +309,9 @@ private fun FeedList(
     dataProvider: () -> ImmutableList<ThreadItemData>,
     refreshPositionProvider: () -> Int,
     hiddenThreadIdsProvider: () -> ImmutableList<Long>,
+    topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     onItemClick: (ThreadInfo) -> Unit,
     onItemReplyClick: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -308,8 +328,13 @@ private fun FeedList(
         state = state,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = bottomPadding),
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
     ) {
+        if (header != null) {
+            item(key = "Header") {
+                header()
+            }
+        }
         itemsIndexed(
             items = data,
             key = { _, (item) -> "${item.get { id }}" },

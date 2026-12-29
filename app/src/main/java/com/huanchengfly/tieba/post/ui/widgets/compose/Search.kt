@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -157,6 +158,7 @@ fun SearchThreadList(
     onItemUserClick: (SearchThreadBean.UserInfoBean) -> Unit,
     onItemForumClick: (SearchThreadBean.ForumInfo) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     onQuotePostClick: (SearchThreadBean.PostInfo) -> Unit = {},
     onMainPostClick: (SearchThreadBean.MainPost) -> Unit = {},
     hideForum: Boolean = false,
@@ -165,7 +167,8 @@ fun SearchThreadList(
 ) {
     MyLazyColumn(
         state = lazyListState,
-        modifier = modifier
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         header()
         itemsIndexed(data) { index, item ->

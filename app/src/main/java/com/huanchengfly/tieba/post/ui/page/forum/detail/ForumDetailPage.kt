@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -41,16 +45,15 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
@@ -88,37 +91,31 @@ fun ForumDetailPage(
         derivedStateOf { error != null }
     }
 
-    StateScreen(
-        isEmpty = isEmpty,
-        isError = isError,
-        isLoading = isLoading,
-        onReload = {
-            viewModel.send(ForumDetailUiIntent.Load(forumId))
-        },
-        errorScreen = {
-            ErrorScreen(error = error.getOrNull())
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        MyScaffold(
-            topBar = {
-                TitleCentredToolbar(
-                    title = {
-                        Text(text = stringResource(id = R.string.title_forum_info))
-                    },
-                    navigationIcon = {
-                        BackNavigationIcon {
-                            navigator.navigateUp()
-                        }
-                    }
-                )
-            }
-        ) { paddingValues ->
-            Container(modifier = Modifier.padding(paddingValues)) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    SubpageScaffold(
+        title = stringResource(id = R.string.title_forum_info),
+        onBack = { navigator.navigateUp() },
+    ) { topPadding ->
+        StateScreen(
+            isEmpty = isEmpty,
+            isError = isError,
+            isLoading = isLoading,
+            onReload = {
+                viewModel.send(ForumDetailUiIntent.Load(forumId))
+            },
+            errorScreen = {
+                ErrorScreen(error = error.getOrNull())
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Container(modifier = Modifier.fillMaxSize()) {
                 forumInfo?.let {
                     ForumDetailContent(
                         forumInfo = it,
-                        modifier = Modifier.fillMaxWidth()
+                        topPadding = topPadding,
+                        bottomPadding = navBottom + DesignTokens.NoDockBottomPadding,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }
@@ -130,14 +127,21 @@ fun ForumDetailPage(
 private fun ForumDetailContent(
     forumInfo: ImmutableHolder<RecommendForumInfo>,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
 ) {
     val intro = remember(forumInfo) {
         forumInfo.get { content.plainText }
     }
     Column(
         modifier = modifier
-            .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(
+                top = topPadding + DesignTokens.ContentPadding,
+                bottom = bottomPadding,
+                start = DesignTokens.ContentPadding,
+                end = DesignTokens.ContentPadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(

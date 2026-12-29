@@ -15,20 +15,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.App
@@ -57,10 +58,18 @@ import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import com.huanchengfly.tieba.post.ui.miuix.FloatingReplyCapsuleBar
+import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
+import com.huanchengfly.tieba.post.ui.miuix.GlassBackButton
 import com.huanchengfly.tieba.post.ui.miuix.GlassDialogRegistry
 import com.huanchengfly.tieba.post.ui.miuix.GlassHelp
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
+import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.LocalTopBarBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.SiblingTopBarBlurBand
+import com.huanchengfly.tieba.post.ui.miuix.SubpageTopBar
 import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
+import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
@@ -83,9 +92,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -103,6 +110,7 @@ import com.ramcosta.composedestinations.spec.DestinationStyleBottomSheet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Destination
 @Composable
@@ -280,7 +288,9 @@ internal fun SubPostsContent(
         )
     }
 
+    val subPostsPageBackdrop = rememberLayerBackdrop()
     val subPostsContentBackdrop = rememberLayerBackdrop()
+    val activeSubPostsPageBackdrop = if (GlassPrefs.glassEnabled) subPostsPageBackdrop else null
     val activeSubPostsBackdrop = if (GlassPrefs.glassEnabled) subPostsContentBackdrop else null
     var replyOverlayArgs by remember { mutableStateOf<ReplyArgs?>(null) }
 
@@ -302,6 +312,8 @@ internal fun SubPostsContent(
     }
 
     val context = LocalContext.current
+    val surfaceColor = ExtendedTheme.colors.background
+    val topBarTotalHeight = (if (isSheet) 0.dp else statusBarTopInset()) + DesignTokens.TopBarHeight
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
@@ -325,8 +337,23 @@ internal fun SubPostsContent(
         GlassHelp.current == null &&
         GlassDialogRegistry.current == null
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Content recording layer (NEVER contains floating capsule or reply overlay — sampling red line §6.2)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaceColor),
+    ) {
+        // Layer 0: Flat page background backdrop for top bar glass buttons (zero self-ref!)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (activeSubPostsPageBackdrop != null) Modifier.layerBackdrop(activeSubPostsPageBackdrop)
+                    else Modifier,
+                )
+                .background(surfaceColor),
+        )
+
+        // Layer 1: Content recording layer ONLY (NO top bar, NO blur band, NO floating capsule/reply overlay — §6.2)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -334,7 +361,7 @@ internal fun SubPostsContent(
                     if (activeSubPostsBackdrop != null) Modifier.layerBackdrop(activeSubPostsBackdrop)
                     else Modifier,
                 )
-                .background(ExtendedTheme.colors.background),
+                .background(surfaceColor),
         ) {
             StateScreen(
                 modifier = Modifier.fillMaxSize(),
@@ -342,70 +369,29 @@ internal fun SubPostsContent(
                 isError = false,
                 isLoading = isRefreshing
             ) {
-                MyScaffold(
+                LoadMoreLayout(
                     modifier = Modifier.fillMaxSize(),
-                    topBar = {
-                        TitleCentredToolbar(
-                            title = {
-                                Text(text = post?.let {
-                                    stringResource(
-                                        id = R.string.title_sub_posts,
-                                        it.get { floor })
-                                } ?: stringResource(id = R.string.title_sub_posts_default),
-                                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6)
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = onNavigateUp) {
-                                    Icon(
-                                        imageVector = if (isSheet) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.btn_close)
-                                    )
-                                }
-                            },
-                            actions = {
-                                if (!isSheet) {
-                                    IconButton(onClick = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                forumId = forum?.get { id } ?: forumId,
-                                                threadId = threadId,
-                                                postId = post?.get { id } ?: postId
-                                            )
-                                        )
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.OpenInBrowser,
-                                            contentDescription = stringResource(id = R.string.btn_open_origin_thread)
-                                        )
-                                    }
-                                }
-                            }
+                    isLoading = isLoading,
+                    onLoadMore = {
+                        viewModel.send(
+                            SubPostsUiIntent.LoadMore(
+                                forumId,
+                                threadId,
+                                postId,
+//                            subPostId,
+                                page = currentPage + 1,
+                            )
                         )
                     },
-                ) { paddingValues ->
-                    LoadMoreLayout(
-                        modifier = Modifier.padding(paddingValues),
-                        isLoading = isLoading,
-                        onLoadMore = {
-                            viewModel.send(
-                                SubPostsUiIntent.LoadMore(
-                                    forumId,
-                                    threadId,
-                                    postId,
-//                            subPostId,
-                                    page = currentPage + 1,
-                                )
-                            )
-                        },
-                        loadEnd = !hasMore,
-                        lazyListState = lazyListState,
-                        isEmpty = post == null && subPosts.isEmpty(),
-                        indicatorBottomPadding = loadMoreIndicatorBottomPadding,
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                    isEmpty = post == null && subPosts.isEmpty(),
+                    indicatorBottomPadding = loadMoreIndicatorBottomPadding,
+                ) {
+                    MyLazyColumn(
+                        state = lazyListState,
+                        contentPadding = PaddingValues(top = topBarTotalHeight, bottom = listBottomPadding),
                     ) {
-                        MyLazyColumn(
-                            state = lazyListState,
-                            contentPadding = PaddingValues(bottom = listBottomPadding),
-                        ) {
                     item(key = "Post$postId") {
                         post?.let {
                             Column {
@@ -458,7 +444,7 @@ internal fun SubPostsContent(
                             }
                         }
                     }
-                    stickyHeader(key = "SubPostsHeader") {
+                    item(key = "SubPostsHeader") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -530,10 +516,84 @@ internal fun SubPostsContent(
                 }
             }
         }
-        }
         } // end subPostsContentBackdrop recording layer
 
-        // Sibling overlay 1: floating liquid glass reply capsule (matches ThreadPage BottomBar)
+        // Layer 2A: Sibling progressive 24dp Kyant top bar blur band sampling subPostsContentBackdrop (§6.6)
+        SiblingTopBarBlurBand(
+            height = topBarTotalHeight,
+            contentBackdrop = activeSubPostsBackdrop,
+            surfaceColor = surfaceColor,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
+        // Layer 2B: Crisp unified SubpageTopBar sitting ABOVE blur band; glass buttons sample Layer 0
+        CompositionLocalProvider(
+            LocalPageBackdrop provides activeSubPostsPageBackdrop,
+            LocalTopBarBackdrop provides activeSubPostsPageBackdrop,
+        ) {
+            Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                SubpageTopBar(
+                    titleContent = {
+                        top.yukonga.miuix.kmp.basic.Text(
+                            text = post?.let {
+                                stringResource(
+                                    id = R.string.title_sub_posts,
+                                    it.get { floor },
+                                )
+                            } ?: stringResource(id = R.string.title_sub_posts_default),
+                            style = MiuixTheme.textStyles.title3,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    applyStatusBarsPadding = !isSheet,
+                    navigationButton = {
+                        if (isSheet) {
+                            GlassActionButton(
+                                backdrop = topBarGlassBackdrop(),
+                                onClick = onNavigateUp,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(id = R.string.btn_close),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(DesignTokens.TopBarIconSize),
+                                )
+                            }
+                        } else {
+                            GlassBackButton(onClick = onNavigateUp)
+                        }
+                    },
+                    actions = {
+                        if (!isSheet) {
+                            GlassActionButton(
+                                backdrop = topBarGlassBackdrop(),
+                                onClick = {
+                                    navigator.navigate(
+                                        ThreadPageDestination(
+                                            forumId = forum?.get { id } ?: forumId,
+                                            threadId = threadId,
+                                            postId = post?.get { id } ?: postId,
+                                        )
+                                    )
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInBrowser,
+                                    contentDescription = stringResource(id = R.string.btn_open_origin_thread),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(DesignTokens.TopBarIconSize),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        }
+
+        // Layer 2C: floating liquid glass reply capsule (matches ThreadPage BottomBar)
         if (showFloatingBottomBar && account != null) {
             Box(modifier = Modifier.align(Alignment.BottomCenter)) {
                 SubPostsBottomBar(

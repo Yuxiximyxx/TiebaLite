@@ -84,11 +84,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.material.SnackbarHostState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -482,20 +484,58 @@ fun SubpageTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    SubpageTopBar(
+        titleContent = {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.title3,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        onBack = onBack,
+        actions = actions,
+    )
+}
+
+/**
+ * Custom-title overload of [SubpageTopBar] for pages needing subtitle / animated title / avatar
+ * while keeping the exact same 48dp glass buttons, 16dp edge margin, and 8dp action gap.
+ */
+@Composable
+fun SubpageTopBar(
+    titleContent: @Composable () -> Unit,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    titleHorizontalPadding: Dp = DesignTokens.TopBarTitleHorizontalPadding,
+    applyStatusBarsPadding: Boolean = true,
+    navigationButton: (@Composable () -> Unit)? = null,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .then(if (applyStatusBarsPadding) Modifier.statusBarsPadding() else Modifier)
             .height(DesignTokens.TopBarHeight),
     ) {
-        Text(
-            text = title,
-            style = MiuixTheme.textStyles.title3,
-            fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.Center),
-        )
-        if (onBack != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = titleHorizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            titleContent()
+        }
+        if (navigationButton != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = DesignTokens.ContentPadding),
+            ) {
+                navigationButton()
+            }
+        } else if (onBack != null) {
             GlassBackButton(
                 onClick = onBack,
                 modifier = Modifier
@@ -520,6 +560,7 @@ fun SubpageScaffold(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
+    snackbarHostState: SnackbarHostState? = null,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     BlurTopBarScaffold(
@@ -528,6 +569,7 @@ fun SubpageScaffold(
         },
         initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
         backgroundColor = backgroundColor,
+        snackbarHostState = snackbarHostState,
         content = content,
     )
 }
