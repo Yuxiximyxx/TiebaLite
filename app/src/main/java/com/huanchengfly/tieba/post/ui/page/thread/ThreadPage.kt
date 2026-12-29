@@ -2052,7 +2052,6 @@ private fun BottomBar(
 ) {
     // Floating reply capsule (§2.4): detached from bottom edge, 16dp side margin,
     // 16dp bottom gap above navigationBars, 52dp full pill, real glass when backdrop supplied.
-    val dark = isDarkSurface()
     FloatingReplyCapsuleBar(
         backdrop = LocalContentBackdrop.current,
         modifier = modifier,
@@ -2069,10 +2068,6 @@ private fun BottomBar(
                     .weight(1f)
                     .heightIn(min = DesignTokens.InlineTouchTargetMin)
                     .clip(CircleShape)
-                    .background(
-                        if (dark) Color.White.copy(alpha = 0.08f)
-                        else Color.Black.copy(alpha = 0.05f),
-                    )
                     .debounceClickable(onClick = onClickReply)
                     .padding(horizontal = DesignTokens.ReplyCapsuleInnerHorizontalPadding, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
