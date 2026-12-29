@@ -1201,7 +1201,7 @@ fun FloatingFilterChips(
             .fillMaxWidth()
             .onSizeChanged { viewportWidth = it.width }
             .horizontalScroll(scrollState)
-            .padding(horizontal = DesignTokens.ContentPadding, vertical = 6.dp),
+            .padding(horizontal = DesignTokens.ContentPadding, vertical = DesignTokens.CapsuleRowVerticalPadding),
         horizontalArrangement = Arrangement.spacedBy(DesignTokens.CapsuleRowItemGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {

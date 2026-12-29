@@ -79,6 +79,22 @@ object DesignTokens {
     val CapsuleRowHorizontalPadding = 14.dp
     val CapsuleRowItemGap = 8.dp
 
+    /** FloatingFilterChips Row vertical padding per side (GlassUi.kt) */
+    val CapsuleRowVerticalPadding = 6.dp
+
+    /** Capsule row total height: CapsuleRowHeight 36 + 2 * CapsuleRowVerticalPadding 6 = 48dp */
+    val CapsuleRowTotalHeight = CapsuleRowHeight + CapsuleRowVerticalPadding * 2
+
+    /** Material Scaffold default FAB margin (FabSpacing), already applied around the FAB: 16dp */
+    val ScaffoldFabMargin = 16.dp
+
+    /**
+     * Extra bottom padding for the forum FAB so it clears the floating capsule row.
+     * Target FAB bottom edge above navigationBars = CapsuleRowGap + CapsuleRowTotalHeight + CapsuleRowGap
+     *   = 12 + 48 + 12 = 72dp; minus Scaffold default margin 16dp already present => 56dp lift.
+     */
+    val ForumFabLiftAboveCapsuleRow = CapsuleRowGap + CapsuleRowTotalHeight + CapsuleRowGap - ScaffoldFabMargin
+
     // ── Radii (§3 & §4.2) ───────────────────────────────────────────────────────
     val CardCornerRadius = 16.dp
     val DialogCornerRadius = 28.dp

@@ -736,7 +736,12 @@ fun ForumPage(
                             },
                             backgroundColor = ExtendedTheme.colors.windowBackground,
                             contentColor = ExtendedTheme.colors.primary,
-                            modifier = Modifier.navigationBarsPadding()
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                // Lift above the floating filter capsule row (see FloatingFilterChips overlay below).
+                                // Same visibility condition as that overlay: forumInfo != null && replyOverlayArgs == null.
+                                // Otherwise the FAB stays at its original position.
+                                .padding(bottom = if (forumInfo != null && replyOverlayArgs == null) DesignTokens.ForumFabLiftAboveCapsuleRow else 0.dp)
                         ) {
                             Icon(
                                 imageVector = when (context.appPreferences.forumFabFunction) {
