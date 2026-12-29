@@ -68,9 +68,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -175,6 +177,7 @@ fun topBarGlassBackdrop(): LayerBackdrop? {
 fun GlassBackdropHost(
     backdrop: LayerBackdrop?,
     background: Color,
+    backgroundBrush: Brush? = null,
     content: @Composable () -> Unit,
 ) {
     val activeBackdrop = if (GlassPrefs.glassEnabled) backdrop else null
@@ -186,7 +189,11 @@ fun GlassBackdropHost(
                     if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop)
                     else Modifier,
                 )
-                .background(background),
+                .background(background)
+                .then(
+                    if (backgroundBrush != null) Modifier.background(backgroundBrush)
+                    else Modifier,
+                ),
         )
         CompositionLocalProvider(LocalPageBackdrop provides activeBackdrop) {
             content()
@@ -561,6 +568,7 @@ fun SubpageScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
     snackbarHostState: SnackbarHostState? = null,
+    fadeColor: Color = backgroundColor,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     BlurTopBarScaffold(
@@ -570,6 +578,7 @@ fun SubpageScaffold(
         initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
         backgroundColor = backgroundColor,
         snackbarHostState = snackbarHostState,
+        fadeColor = fadeColor,
         content = content,
     )
 }
@@ -921,6 +930,7 @@ fun HelpSwitchRow(
     help: String? = null,
     enabled: Boolean = true,
 ) {
+    val contentAlpha = if (enabled) 1f else DesignTokens.SettingsDisabledAlpha
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -930,33 +940,35 @@ fun HelpSwitchRow(
                 indication = null,
                 enabled = enabled,
             ) { onCheckedChange(!checked) }
-            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 8.dp),
+            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = DesignTokens.CardGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     fontSize = 16.sp,
-                    color = if (enabled) MiuixTheme.colorScheme.onSurface
-                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
                 )
                 if (help != null) {
                     HelpIcon(title = title, body = help)
                 }
             }
             if (summary != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary,
                     fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = contentAlpha),
                 )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = { if (enabled) onCheckedChange(it) },
-        )
+        Box(modifier = Modifier.alpha(contentAlpha)) {
+            Switch(
+                checked = checked,
+                onCheckedChange = { if (enabled) onCheckedChange(it) },
+            )
+        }
     }
 }
 
@@ -965,9 +977,11 @@ fun HelpRow(
     title: String,
     summary: String? = null,
     help: String? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     endContent: @Composable () -> Unit = {},
 ) {
+    val contentAlpha = if (enabled) 1f else DesignTokens.SettingsDisabledAlpha
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -977,29 +991,31 @@ fun HelpRow(
                     Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        enabled = enabled,
                         onClick = onClick,
                     )
                 } else Modifier,
             )
-            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 8.dp),
+            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = DesignTokens.CardGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     fontSize = 16.sp,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
                 )
                 if (help != null) {
                     HelpIcon(title = title, body = help)
                 }
             }
             if (summary != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary,
                     fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = contentAlpha),
                 )
             }
         }
@@ -1014,6 +1030,7 @@ object GlassDialogRegistry {
         val title: String?,
         val dismissOnClickOutside: Boolean,
         val onDismiss: () -> Unit,
+        val buttons: (@Composable () -> Unit)?,
         val content: @Composable () -> Unit,
     )
 
@@ -1028,10 +1045,11 @@ object GlassDialogRegistry {
         title: String?,
         dismissOnClickOutside: Boolean,
         onDismiss: () -> Unit,
+        buttons: (@Composable () -> Unit)?,
         content: @Composable () -> Unit,
     ): Int {
         val id = ++seq
-        current = Req(id, title, dismissOnClickOutside, onDismiss, content)
+        current = Req(id, title, dismissOnClickOutside, onDismiss, buttons, content)
         return id
     }
 
@@ -1040,10 +1058,11 @@ object GlassDialogRegistry {
         title: String?,
         dismissOnClickOutside: Boolean,
         onDismiss: () -> Unit,
+        buttons: (@Composable () -> Unit)?,
         content: @Composable () -> Unit,
     ) {
         if (current?.seq == id) {
-            current = Req(id, title, dismissOnClickOutside, onDismiss, content)
+            current = Req(id, title, dismissOnClickOutside, onDismiss, buttons, content)
         }
     }
 
@@ -1061,6 +1080,7 @@ fun GlassDialog(
     title: String? = null,
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean = true,
+    buttons: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     if (GlassDialogRegistry.hostPresent) {
@@ -1069,9 +1089,9 @@ fun GlassDialog(
             if (show) {
                 val id = reqId
                 if (id == null) {
-                    reqId = GlassDialogRegistry.register(title, dismissOnClickOutside, onDismiss, content)
+                    reqId = GlassDialogRegistry.register(title, dismissOnClickOutside, onDismiss, buttons, content)
                 } else {
-                    GlassDialogRegistry.update(id, title, dismissOnClickOutside, onDismiss, content)
+                    GlassDialogRegistry.update(id, title, dismissOnClickOutside, onDismiss, buttons, content)
                 }
             } else {
                 reqId?.let { GlassDialogRegistry.unregister(it) }
@@ -1089,6 +1109,7 @@ fun GlassDialog(
         backdrop = LocalPageBackdrop.current,
         onDismiss = onDismiss,
         dismissOnClickOutside = dismissOnClickOutside,
+        buttons = buttons,
         content = content,
     )
 }
@@ -1109,6 +1130,7 @@ fun GlassDialogHost(backdrop: LayerBackdrop?) {
         backdrop = backdrop,
         onDismiss = { shown?.onDismiss?.invoke() },
         dismissOnClickOutside = shown?.dismissOnClickOutside ?: true,
+        buttons = shown?.buttons,
     ) {
         shown?.content?.invoke()
     }
@@ -1121,6 +1143,7 @@ private fun GlassDialogSurface(
     backdrop: LayerBackdrop?,
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean,
+    buttons: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     GlassDialogShell(
@@ -1145,6 +1168,10 @@ private fun GlassDialogSurface(
                 .verticalScroll(rememberScrollState()),
         ) {
             content()
+        }
+        if (buttons != null) {
+            Spacer(Modifier.height(16.dp))
+            buttons()
         }
     }
 }

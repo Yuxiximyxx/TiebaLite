@@ -1,48 +1,34 @@
 package com.huanchengfly.tieba.post.ui.page.settings.oksign
 
 import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.BrowseGallery
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.OfflinePin
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.WatchLater
+import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.depend
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.SwitchPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TimePickerPerf
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.miuix.GlassToast
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
+import com.huanchengfly.tieba.post.ui.page.settings.DataStoreSwitchRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsDivider
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsNavRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsScrollColumn
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsTimePickerDialog
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsTipCard
+import com.huanchengfly.tieba.post.ui.page.settings.rememberPreferencesState
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
 import com.huanchengfly.tieba.post.utils.powerManager
 import com.huanchengfly.tieba.post.utils.requestIgnoreBatteryOptimizations
@@ -50,176 +36,127 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalComposeUiApi::class)
 @Destination
 @Composable
 fun OKSignSettingsPage(
     navigator: DestinationsNavigator,
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = stringResource(id = R.string.title_oksign),
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        },
-    ) { paddingValues ->
-        val context = LocalContext.current
-        val dataStore = context.dataStore
-        val snackbarHostState = LocalSnackbarHostState.current
-        PrefsScreen(
-            dataStore = dataStore,
-            dividerThickness = 0.dp,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-        ) {
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.BrowseGallery,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
+    val prefs = rememberPreferencesState()
+
+    val autoSignKey = remember { booleanPreferencesKey("auto_sign") }
+    val autoSignTimeKey = remember { stringPreferencesKey("auto_sign_time") }
+    val autoSign = prefs?.get(autoSignKey) ?: false
+    val autoSignTime = prefs?.get(autoSignTimeKey) ?: "09:00"
+    var showTimePickerDialog by remember { mutableStateOf(false) }
+
+    val ignoringBatteryOptimization = context.isIgnoringBatteryOptimizations()
+    val canRequestBatteryOptimization =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !ignoringBatteryOptimization
+
+    SubpageScaffold(
+        title = stringResource(id = R.string.title_oksign),
+        onBack = { navigator.navigateUp() },
+    ) { topPadding ->
+        SettingsScrollColumn(topPadding = topPadding) {
+            // ── 签到策略 ────────────────────────────────────────────────────────
+            SettingsGroup(title = "签到策略") {
+                DataStoreSwitchRow(
+                    prefs = prefs,
                     key = "oksign_slow_mode",
                     title = stringResource(id = R.string.title_oksign_slow_mode),
                     defaultChecked = true,
                     summaryOn = stringResource(id = R.string.summary_oksign_slow_mode_on),
                     summaryOff = stringResource(id = R.string.summary_oksign_slow_mode),
                 )
-            }
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Speed,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
+                SettingsDivider()
+                DataStoreSwitchRow(
+                    prefs = prefs,
                     key = "oksign_use_official_oksign",
                     title = stringResource(id = R.string.title_oksign_use_official_oksign),
-                    defaultChecked = true,
                     summary = stringResource(id = R.string.summary_oksign_use_official_oksign),
+                    defaultChecked = true,
                 )
-            }
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Cancel,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
+                SettingsDivider()
+                DataStoreSwitchRow(
+                    prefs = prefs,
                     key = "oksign_fail_auto_stop",
                     title = stringResource(id = R.string.title_oksign_fail_auto_stop),
-                    defaultChecked = true,
                     summary = stringResource(id = R.string.summary_oksign_fail_auto_stop),
+                    defaultChecked = true,
                 )
             }
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.OfflinePin,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
+
+            // ── 定时自动签到 ────────────────────────────────────────────────────
+            SettingsGroup(title = "定时自动签到") {
+                DataStoreSwitchRow(
+                    prefs = prefs,
                     key = "auto_sign",
                     title = stringResource(id = R.string.title_auto_sign),
                     defaultChecked = false,
                     summaryOn = stringResource(id = R.string.summary_auto_sign_on),
                     summaryOff = stringResource(id = R.string.summary_auto_sign),
                 )
-            }
-            prefsItem {
-                TimePickerPerf(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.WatchLater,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    key = "auto_sign_time",
+                SettingsDivider()
+                SettingsNavRow(
                     title = stringResource(id = R.string.title_auto_sign_time),
-                    defaultValue = "09:00",
-                    summary = { stringResource(id = R.string.summary_auto_sign_time, it) },
-                    dialogTitle = stringResource(id = R.string.title_auto_sign_time),
-                    enabled = depend(key = "auto_sign")
+                    summary = stringResource(id = R.string.summary_auto_sign_time, autoSignTime),
+                    enabled = autoSign,
+                    onClick = { showTimePickerDialog = true },
                 )
-            }
-            prefsItem {
-                TextPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.BatteryAlert,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
+                SettingsDivider()
+                SettingsNavRow(
                     title = stringResource(id = R.string.title_ignore_battery_optimization),
-                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !context.isIgnoringBatteryOptimizations(),
-                    summary =
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) stringResource(id = R.string.summary_battery_optimization_old_android_version)
-                    else if (context.isIgnoringBatteryOptimizations()) stringResource(id = R.string.summary_battery_optimization_ignored)
-                    else stringResource(id = R.string.summary_ignore_battery_optimization),
+                    enabled = canRequestBatteryOptimization,
+                    summary = when {
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ->
+                            stringResource(id = R.string.summary_battery_optimization_old_android_version)
+                        ignoringBatteryOptimization ->
+                            stringResource(id = R.string.summary_battery_optimization_ignored)
+                        else ->
+                            stringResource(id = R.string.summary_ignore_battery_optimization)
+                    },
                     onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             if (!context.powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
                                 context.requestIgnoreBatteryOptimizations()
                             } else {
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.toast_ignore_battery_optimization_already))
-                                }
+                                GlassToast.show(
+                                    context.getString(R.string.toast_ignore_battery_optimization_already),
+                                    fallback = context,
+                                )
                             }
                         }
-                    }
+                    },
                 )
             }
 
-            prefsItem {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            style = SpanStyle(
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append(stringResource(id = R.string.tip_start))
-                        }
-                        append(stringResource(id = R.string.tip_auto_sign))
-                    },
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .padding(start = 8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color = ExtendedTheme.colors.chip)
-                        .padding(12.dp),
-                    color = ExtendedTheme.colors.onChip,
-                    fontSize = 12.sp
-                )
-            }
+            // ── 后台保活提示 ────────────────────────────────────────────────────
+            SettingsTipCard(
+                text = buildAnnotatedString {
+                    withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(stringResource(id = R.string.tip_start))
+                    }
+                    append(stringResource(id = R.string.tip_auto_sign))
+                },
+            )
         }
     }
+
+    SettingsTimePickerDialog(
+        show = showTimePickerDialog,
+        title = stringResource(id = R.string.title_auto_sign_time),
+        currentTime = autoSignTime,
+        onDismiss = { showTimePickerDialog = false },
+        onConfirm = { newTime ->
+            coroutineScope.launch {
+                runCatching {
+                    context.dataStore.edit { it[autoSignTimeKey] = newTime }
+                }.onFailure {
+                    Log.e("OKSignSettingsPage", "Failed to save auto_sign_time", it)
+                }
+            }
+        },
+    )
 }

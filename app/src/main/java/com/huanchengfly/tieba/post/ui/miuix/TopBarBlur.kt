@@ -114,6 +114,7 @@ fun TopBarBlurHost(
     initialTopBarHeight: Dp,
     topBar: @Composable () -> Unit,
     snackbarHostState: SnackbarHostState? = null,
+    fadeColor: Color = backgroundColor,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -152,16 +153,16 @@ fun TopBarBlurHost(
             }
 
             // Smooth vertical surface fade band under the top bar (zero offscreen recursion)
-            if (backgroundColor != Color.Transparent) {
+            if (fadeColor != Color.Transparent) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(barHeight)
                         .background(
                             Brush.verticalGradient(
-                                0f to backgroundColor.copy(alpha = 0.96f),
-                                0.65f to backgroundColor.copy(alpha = 0.78f),
-                                1f to backgroundColor.copy(alpha = 0f),
+                                0f to fadeColor.copy(alpha = 0.96f),
+                                0.65f to fadeColor.copy(alpha = 0.78f),
+                                1f to fadeColor.copy(alpha = 0f),
                             ),
                         ),
                 )
@@ -200,6 +201,7 @@ fun BlurTopBarScaffold(
     initialTopBarHeight: Dp,
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
     snackbarHostState: SnackbarHostState? = null,
+    fadeColor: Color = backgroundColor,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     // Structural check only (GlassBackdropHost handles GlassPrefs.glassEnabled internally without
@@ -216,6 +218,7 @@ fun BlurTopBarScaffold(
                 initialTopBarHeight = initialTopBarHeight,
                 topBar = topBar,
                 snackbarHostState = snackbarHostState,
+                fadeColor = fadeColor,
                 content = content,
             )
         }

@@ -195,12 +195,33 @@ object DesignTokens {
     val SectionBarHeight = 14.dp
     val SectionBarGap = 6.dp
 
+    // ── Settings page tokens (§2 / §4.1 / §4.3 / §7.3) ──────────────────────────
+    /** Hairline divider thickness inside solid Miuix settings cards */
+    val SettingsDividerHeight = 0.5.dp
+    /**
+     * Group title top padding inside a spacedBy(CardGap) settings column:
+     * CardGap (12dp) + SettingsSectionTopPadding (4dp) = 16dp (exact §2 range 16–24dp).
+     */
+    val SettingsSectionTopPadding = 4.dp
+    /** Disabled settings row foreground opacity (§4.3) */
+    const val SettingsDisabledAlpha = 0.45f
+    /** Destructive / danger action text color (§4 / §6.1 / §7.3) */
+    val SettingsDangerRed = Color(0xFFFF3B30)
+    /** Circular color swatch diameter on AppThemePage */
+    val ThemeSwatchSize = 36.dp
+    /**
+     * BlockListPage list bottom clearance (above navigationBars inset) above dual 48dp capsule buttons:
+     * DockBottomGap (16) + PrimaryButtonHeight (48) + NoDockBottomPadding (24) = 88dp
+     */
+    val BlockListBottomBarClearance = DockBottomGap + PrimaryButtonHeight + NoDockBottomPadding
+
     // ── Progressive top bar blur (§4.6) ─────────────────────────────────────────
     val TopBarBlurRadius = 24.dp
     const val TopBarBlurTintAlpha = 0.7f
 
-    // ── About page (§4.9) ───────────────────────────────────────────────────────
+    // ── About page (§4.9 / §8) ──────────────────────────────────────────────────
     val AboutIconPanelSize = 92.dp
+    val AboutIconPanelCornerRadius = 22.dp
     val AboutIconSize = 58.dp
     const val AuthorName = "Yuxiximyxx"
     const val ForkRepoUrl = "https://github.com/Yuxiximyxx/TiebaLite"

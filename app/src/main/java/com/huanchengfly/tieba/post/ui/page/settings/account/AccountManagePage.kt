@@ -1,244 +1,166 @@
 package com.huanchengfly.tieba.post.ui.page.settings.account
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.SupervisedUserCircle
+import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.DropDownPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.EditTextPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
-import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsDangerButton
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsDivider
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsInputDialog
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsNavRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsScrollColumn
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsSingleChoiceDialogRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsTipCard
+import com.huanchengfly.tieba.post.ui.page.settings.rememberPreferencesState
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.TiebaUtil
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalComposeUiApi::class)
 @Destination
 @Composable
 fun AccountManagePage(
     navigator: DestinationsNavigator,
 ) {
-    Scaffold(
-        backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_account_manage),
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        },
-    ) { paddingValues ->
-        val account = LocalAccount.current
-        val context = LocalContext.current
-        PrefsScreen(
-            dataStore = LocalContext.current.dataStore,
-            dividerThickness = 0.dp,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-        ) {
-            prefsItem {
+    val context = LocalContext.current
+    val account = LocalAccount.current
+    val allAccounts = AllAccounts.current
+    val prefs = rememberPreferencesState()
+    val scope = rememberCoroutineScope()
+
+    val switchAccountKey = remember { stringPreferencesKey("switch_account") }
+    val littleTailKey = remember { stringPreferencesKey("little_tail") }
+    val littleTail = prefs?.get(littleTailKey)
+    var showLittleTailDialog by remember { mutableStateOf(false) }
+
+    SubpageScaffold(
+        title = stringResource(id = R.string.title_account_manage),
+        onBack = { navigator.navigateUp() },
+    ) { topPadding ->
+        SettingsScrollColumn(topPadding = topPadding) {
+            // ── 当前账号 ────────────────────────────────────────────────────────
+            SettingsGroup(title = "当前账号") {
                 if (account != null) {
-                    DropDownPref(
-                        key = "switch_account",
+                    SettingsSingleChoiceDialogRow(
                         title = stringResource(id = R.string.title_switch_account),
-                        summary = stringResource(
-                            id = R.string.summary_now_account,
-                            account.nameShow ?: account.name
-                        ),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = Icons.Outlined.AccountCircle,
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        onValueChange = { AccountUtil.switchAccount(context, it.toInt()) },
-                        enabled = true,
-                        defaultValue = account.id.toString(),
-                        entries = AllAccounts.current.associate {
+                        selectedValue = account.id.toString(),
+                        entries = allAccounts.map {
                             it.id.toString() to (it.nameShow ?: it.name)
-                        }
+                        },
+                        summaryOverride = stringResource(
+                            id = R.string.summary_now_account,
+                            account.nameShow ?: account.name,
+                        ),
+                        onSelect = { selectedId ->
+                            scope.launch {
+                                runCatching {
+                                    context.dataStore.edit { it[switchAccountKey] = selectedId }
+                                }.onFailure {
+                                    Log.e("AccountManagePage", "Failed to save switch_account", it)
+                                }
+                            }
+                            selectedId.toIntOrNull()?.let { AccountUtil.switchAccount(context, it) }
+                        },
                     )
                 } else {
-                    TextPref(
+                    SettingsNavRow(
                         title = stringResource(id = R.string.title_switch_account),
-                        summary = null,
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = Icons.Outlined.AccountCircle,
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        darkenOnDisable = true,
+                        summary = "未登录",
                         enabled = false,
+                        onClick = {},
                     )
                 }
-            }
-            prefsItem {
-                TextPref(
+                SettingsDivider()
+                SettingsNavRow(
                     title = stringResource(id = R.string.title_new_account),
                     onClick = { navigator.navigate(LoginPageDestination) },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.AddCircleOutline,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
                 )
             }
-            prefsItem {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            style = SpanStyle(
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append(stringResource(id = R.string.tip_start))
-                        }
-                        append(stringResource(id = R.string.tip_account_error))
-                    },
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .padding(start = 8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color = ExtendedTheme.colors.chip)
-                        .padding(12.dp),
-                    color = ExtendedTheme.colors.onChip,
-                    fontSize = 12.sp
-                )
-            }
-            prefsItem {
-                TextPref(
-                    title = stringResource(id = R.string.title_exit_account),
-                    onClick = { AccountUtil.exit(context) },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = ImageVector.vectorResource(id = R.drawable.ic_outlined_close_circle_24),
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                )
-            }
-            prefsItem {
-                TextPref(
+
+            // ── 账号信息 ────────────────────────────────────────────────────────
+            SettingsGroup(title = "账号信息") {
+                SettingsNavRow(
                     title = stringResource(id = R.string.title_modify_username),
+                    enabled = account != null,
                     onClick = {
                         launchUrl(
                             context,
                             navigator,
-                            "https://wappass.baidu.com/static/manage-chunk/change-username.html#/showUsername"
+                            "https://wappass.baidu.com/static/manage-chunk/change-username.html#/showUsername",
                         )
                     },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.SupervisedUserCircle,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    enabled = account != null
                 )
-            }
-            prefsItem {
-                TextPref(
+                SettingsDivider()
+                SettingsNavRow(
                     title = stringResource(id = R.string.title_copy_bduss),
                     summary = stringResource(id = R.string.summary_copy_bduss),
+                    enabled = account != null,
                     onClick = { TiebaUtil.copyText(context, account?.bduss, isSensitive = true) },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.ContentCopy,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    enabled = account != null
                 )
-            }
-            prefsItem {
-                val littleTail = remember { context.appPreferences.littleTail }
-                EditTextPref(
-                    key = "little_tail",
+                SettingsDivider()
+                SettingsNavRow(
                     title = stringResource(id = R.string.title_my_tail),
-                    summary = if (littleTail.isNullOrEmpty())
+                    summary = if (littleTail.isNullOrEmpty()) {
                         stringResource(id = R.string.tip_no_little_tail)
-                    else
-                        littleTail,
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Edit,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
+                    } else {
+                        littleTail
                     },
-                    enabled = true,
-                    dialogTitle = stringResource(id = R.string.title_dialog_modify_little_tail),
+                    onClick = { showLittleTailDialog = true },
                 )
             }
+
+            // ── 登录异常提示 ────────────────────────────────────────────────────
+            SettingsTipCard(
+                text = buildAnnotatedString {
+                    withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(stringResource(id = R.string.tip_start))
+                    }
+                    append(stringResource(id = R.string.tip_account_error))
+                },
+            )
+
+            // ── 退出登录（危险操作走独立实色按钮，§4 / §6.1 / §7.3） ────────────
+            SettingsDangerButton(
+                text = stringResource(id = R.string.title_exit_account),
+                enabled = account != null,
+                onClick = { AccountUtil.exit(context) },
+            )
         }
     }
+
+    SettingsInputDialog(
+        show = showLittleTailDialog,
+        title = stringResource(id = R.string.title_dialog_modify_little_tail),
+        initialValue = littleTail.orEmpty(),
+        onDismiss = { showLittleTailDialog = false },
+        onConfirm = { newTail ->
+            scope.launch {
+                runCatching {
+                    context.dataStore.edit { it[littleTailKey] = newTail }
+                }.onFailure {
+                    Log.e("AccountManagePage", "Failed to save little_tail", it)
+                }
+            }
+        },
+    )
 }
