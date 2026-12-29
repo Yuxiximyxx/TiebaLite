@@ -311,7 +311,8 @@ internal fun SubPostsContent(
 
     val context = LocalContext.current
     val surfaceColor = ExtendedTheme.colors.background
-    val topBarTotalHeight = (if (isSheet) 0.dp else statusBarTopInset()) + DesignTokens.TopBarHeight
+    // Both full-page and full-height ModalBottomSheet (skipHalfExpanded=true) extend edge-to-edge to y=0.
+    val topBarTotalHeight = statusBarTopInset() + DesignTokens.TopBarHeight
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
@@ -546,7 +547,7 @@ internal fun SubPostsContent(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    applyStatusBarsPadding = !isSheet,
+                    applyStatusBarsPadding = true,
                     navigationButton = {
                         if (isSheet) {
                             GlassActionButton(
