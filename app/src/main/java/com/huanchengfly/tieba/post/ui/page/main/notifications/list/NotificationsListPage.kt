@@ -22,13 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -55,7 +57,11 @@ fun NotificationsListPage(
     viewModel: NotificationsListViewModel = when (type) {
         NotificationsType.ReplyMe -> pageViewModel<NotificationsListUiIntent, ReplyMeListViewModel>()
         NotificationsType.AtMe -> pageViewModel<NotificationsListUiIntent, AtMeListViewModel>()
-    }
+    },
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    indicatorBottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(NotificationsListUiIntent.Refresh)
@@ -96,11 +102,17 @@ fun NotificationsListPage(
             onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
             loadEnd = !hasMore,
             lazyListState = lazyListState,
+            indicatorBottomPadding = indicatorBottomPadding,
         ) {
             MyLazyColumn(
-                contentPadding = PaddingValues(vertical = 4.dp),
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 4.dp),
                 state = lazyListState,
             ) {
+                if (header != null) {
+                    item(key = "Header") {
+                        header()
+                    }
+                }
                 items(
                     items = data,
                     key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
@@ -230,9 +242,12 @@ fun NotificationsListPage(
         PullRefreshIndicator(
             refreshing = isRefreshing,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
+            backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
+            scale = true,
         )
     }
 }

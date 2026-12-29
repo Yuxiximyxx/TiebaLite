@@ -14,15 +14,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.ExperimentalMaterialApi
@@ -30,7 +38,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -63,7 +70,11 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.SearchPostHistory
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.BlurTopBarScaffold
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassBackButton
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
@@ -74,10 +85,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadList
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -302,74 +311,57 @@ fun ForumSearchPostPage(
         )
     }
     var expanded by remember { mutableStateOf(false) }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + DesignTokens.NoDockBottomPadding
 
-    MyScaffold(
+    BlurTopBarScaffold(
+        initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
         topBar = {
-            TopAppBarContainer(
-                topBar = {
-                    Box(
-                        modifier = Modifier
-                            .height(64.dp)
-                            .background(ExtendedTheme.colors.topBar)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        SearchBox(
-                            keyword = inputKeyword,
-                            onKeywordChange = { inputKeyword = it },
-                            modifier = Modifier.fillMaxSize(),
-                            onKeywordSubmit = {
-                                focusRequester.freeFocus()
-                                keyboardController?.hide()
-                                viewModel.send(
-                                    ForumSearchPostUiIntent.Refresh(
-                                        it,
-                                        forumName,
-                                        forumId,
-                                        currentSortType,
-                                        currentFilterType
-                                    )
-                                )
-                            },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.hint_search_in_ba,
-                                        forumName
-                                    ),
-                                    color = ExtendedTheme.colors.onTopBarSurface.copy(alpha = ContentAlpha.medium)
-                                )
-                            },
-                            prependIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(100))
-                                        .debounceClickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = LocalIndication.current,
-                                            role = Role.Button,
-                                            onClick = { navigator.navigateUp() }
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.button_back)
-                                    )
-                                }
-                            },
-                            focusRequester = focusRequester,
-                            shape = RoundedCornerShape(6.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(DesignTokens.TopBarHeight)
+                    .padding(horizontal = DesignTokens.ContentPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
+            ) {
+                GlassBackButton(onClick = { navigator.navigateUp() })
+                SearchBox(
+                    keyword = inputKeyword,
+                    onKeywordChange = { inputKeyword = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(DesignTokens.TopBarCircleButtonSize),
+                    onKeywordSubmit = {
+                        focusRequester.freeFocus()
+                        keyboardController?.hide()
+                        viewModel.send(
+                            ForumSearchPostUiIntent.Refresh(
+                                it,
+                                forumName,
+                                forumId,
+                                currentSortType,
+                                currentFilterType
+                            )
                         )
-                    }
-                }
-            )
+                    },
+                    placeholder = {
+                        Text(
+                            text = stringResource(
+                                id = R.string.hint_search_in_ba,
+                                forumName
+                            ),
+                            color = ExtendedTheme.colors.onTopBarSurface.copy(alpha = ContentAlpha.medium)
+                        )
+                    },
+                    focusRequester = focusRequester,
+                    shape = CircleShape
+                )
+            }
         }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+    ) { topPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
             ProvideNavigator(navigator = navigator) {
                 if (!isKeywordEmpty) {
                     StateScreen(
@@ -405,10 +397,12 @@ fun ForumSearchPostPage(
                                 },
                                 loadEnd = !hasMore,
                                 lazyListState = lazyListState,
+                                indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
                             ) {
                                 SearchThreadList(
                                     data = data,
                                     lazyListState = lazyListState,
+                                    contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
                                     onItemClick = {
                                         if (it.postInfo != null) {
                                             navigator.navigate(
@@ -466,7 +460,7 @@ fun ForumSearchPostPage(
                                     hideForum = true,
                                     searchKeyword = currentKeyword,
                                 ) {
-                                    stickyHeader(key = "Sort&Filter") {
+                                    item(key = "Sort&Filter") {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
@@ -585,35 +579,45 @@ fun ForumSearchPostPage(
                             PullRefreshIndicator(
                                 refreshing = isRefreshing,
                                 state = pullRefreshState,
-                                modifier = Modifier.align(Alignment.TopCenter),
-                                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = topPadding),
+                                backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
                                 contentColor = ExtendedTheme.colors.primary,
+                                scale = true,
                             )
                         }
                     }
                 } else {
-                    SearchHistoryList(
-                        searchHistories = searchHistories,
-                        onSearchHistoryClick = {
-                            viewModel.send(
-                                ForumSearchPostUiIntent.Refresh(
-                                    it.content,
-                                    forumName,
-                                    forumId,
-                                    currentSortType,
-                                    currentFilterType
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = topPadding, bottom = bottomPadding),
+                    ) {
+                        SearchHistoryList(
+                            searchHistories = searchHistories,
+                            onSearchHistoryClick = {
+                                viewModel.send(
+                                    ForumSearchPostUiIntent.Refresh(
+                                        it.content,
+                                        forumName,
+                                        forumId,
+                                        currentSortType,
+                                        currentFilterType
+                                    )
                                 )
-                            )
-                        },
-                        expanded = expanded,
-                        onToggleExpand = { expanded = !expanded },
-                        onDelete = {
-                            viewModel.send(ForumSearchPostUiIntent.DeleteHistory(it.id))
-                        },
-                        onClear = {
-                            viewModel.send(ForumSearchPostUiIntent.ClearHistory)
-                        }
-                    )
+                            },
+                            expanded = expanded,
+                            onToggleExpand = { expanded = !expanded },
+                            onDelete = {
+                                viewModel.send(ForumSearchPostUiIntent.DeleteHistory(it.id))
+                            },
+                            onClear = {
+                                viewModel.send(ForumSearchPostUiIntent.ClearHistory)
+                            }
+                        )
+                    }
                 }
             }
         }

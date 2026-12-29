@@ -2,39 +2,42 @@ package com.huanchengfly.tieba.post.ui.page.search
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ContentAlpha
+import androidx.compose.material.DropdownMenu
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Tab
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Search
@@ -55,9 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -71,6 +74,12 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.SearchHistory
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.miuix.BlurTopBarScaffold
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.FilterChip
+import com.huanchengfly.tieba.post.ui.miuix.GlassBackButton
+import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
@@ -82,12 +91,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.ramcosta.composedestinations.annotation.DeepLink
@@ -101,12 +106,12 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Immutable
 data class SearchPageItem(
     val id: String,
-    val text: @Composable (selected: Boolean) -> Unit,
-    val content: @Composable () -> Unit,
+    val label: String,
     val supportSort: Boolean = false,
     val sortTypes: ImmutableMap<String, Int> = persistentMapOf(),
     val selectedSortType: () -> Int = { -1 },
@@ -184,33 +189,19 @@ fun SearchPage(
         if (it.keyword.isNotBlank()) emitGlobalEventSuspend(it)
     }
 
-    val pages by remember {
+    val forumTabLabel = stringResource(id = R.string.title_search_forum)
+    val threadTabLabel = stringResource(id = R.string.title_search_thread)
+    val userTabLabel = stringResource(id = R.string.title_search_user)
+    val pages by remember(forumTabLabel, threadTabLabel, userTabLabel) {
         derivedStateOf {
             persistentListOf(
                 SearchPageItem(
                     id = "forum",
-                    text = {
-                        Text(
-                            text = stringResource(id = R.string.title_search_forum),
-                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    content = { SearchForumPage(keyword = keyword) }
+                    label = forumTabLabel,
                 ),
                 SearchPageItem(
                     id = "thread",
-                    text = {
-                        Text(
-                            text = stringResource(id = R.string.title_search_thread),
-                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    content = {
-                        SearchThreadPage(
-                            keyword = keyword,
-                            initialSortType = initialSortType
-                        )
-                    },
+                    label = threadTabLabel,
                     supportSort = true,
                     sortTypes = persistentMapOf(
                         context.getString(R.string.title_search_order_new) to SearchThreadSortType.SORT_TYPE_NEWEST,
@@ -222,68 +213,93 @@ fun SearchPage(
                 ),
                 SearchPageItem(
                     id = "user",
-                    text = {
-                        Text(
-                            text = stringResource(id = R.string.title_search_user),
-                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    content = { SearchUserPage(keyword = keyword) }
+                    label = userTabLabel,
                 ),
             )
         }
     }
     val pagerState = rememberPagerState { pages.size }
-    MyScaffold(
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + DesignTokens.NoDockBottomPadding
+
+    BlurTopBarScaffold(
+        initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
         topBar = {
-            TopAppBarContainer(
-                topBar = {
-                    Box(
-                        modifier = Modifier
-                            .height(64.dp)
-                            .background(ExtendedTheme.colors.topBar)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        SearchTopBar(
-                            keyword = inputKeyword,
-                            onKeywordChange = { inputKeyword = it },
-                            onKeywordSubmit = {
-                                viewModel.send(SearchUiIntent.SubmitKeyword(it))
-                            },
-                            onBack = {
-                                if (isKeywordEmpty) {
-                                    navigator.navigateUp()
-                                } else {
-                                    viewModel.send(SearchUiIntent.SubmitKeyword(""))
-                                }
-                            }
-                        )
-                    }
-                },
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(DesignTokens.TopBarHeight)
+                    .padding(horizontal = DesignTokens.ContentPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
             ) {
-                if (!isKeywordEmpty) {
-                    SearchTabRow(pagerState = pagerState, pages = pages)
-                }
+                GlassBackButton(
+                    onClick = {
+                        if (isKeywordEmpty) {
+                            navigator.navigateUp()
+                        } else {
+                            viewModel.send(SearchUiIntent.SubmitKeyword(""))
+                        }
+                    },
+                )
+                SearchTopBar(
+                    keyword = inputKeyword,
+                    onKeywordChange = { inputKeyword = it },
+                    onKeywordSubmit = {
+                        viewModel.send(SearchUiIntent.SubmitKeyword(it))
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(DesignTokens.TopBarCircleButtonSize),
+                )
             }
         }
-    ) { paddingValues ->
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)) {
+    ) { topPadding ->
+        val tabChipsHeader: @Composable () -> Unit = {
+            SearchTabChipsRow(
+                pagerState = pagerState,
+                pages = pages,
+            )
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
             if (!isKeywordEmpty) {
                 ProvideNavigator(navigator = navigator) {
                     LazyLoadHorizontalPager(
                         state = pagerState,
                         key = { pages[it].id },
                         modifier = Modifier.fillMaxSize(),
-                    ) {
-                        pages[it].content()
+                    ) { index ->
+                        when (pages[index].id) {
+                            "forum" -> SearchForumPage(
+                                keyword = keyword,
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding,
+                                header = tabChipsHeader,
+                            )
+                            "thread" -> SearchThreadPage(
+                                keyword = keyword,
+                                initialSortType = initialSortType,
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding,
+                                indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
+                                header = tabChipsHeader,
+                            )
+                            else -> SearchUserPage(
+                                keyword = keyword,
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding,
+                                header = tabChipsHeader,
+                            )
+                        }
                     }
                 }
             } else {
                 if (showSuggestions) {
                     SearchSuggestionList(
                         suggestions = suggestions,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
                         onItemClick = {
                             inputKeyword = it
                             viewModel.send(SearchUiIntent.SubmitKeyword(it))
@@ -294,6 +310,7 @@ fun SearchPage(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
+                            .padding(top = topPadding, bottom = bottomPadding)
                     ) {
                         Container {
                             SearchHistoryList(
@@ -320,9 +337,12 @@ fun SearchPage(
 private fun SearchSuggestionList(
     suggestions: ImmutableList<String>,
     onItemClick: (String) -> Unit,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
     ) {
         items(
             items = suggestions,
@@ -375,69 +395,90 @@ private fun SearchSuggestionListPreview() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ColumnScope.SearchTabRow(
+private fun SearchTabChipsRow(
     pagerState: PagerState,
     pages: ImmutableList<SearchPageItem>,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    TabRow(
-        selectedTabIndex = pagerState.currentPage,
-        indicator = { tabPositions ->
-            PagerTabIndicator(
-                pagerState = pagerState,
-                tabPositions = tabPositions
-            )
-        },
-        divider = {},
-        backgroundColor = Color.Transparent,
-        contentColor = ExtendedTheme.colors.onTopBar,
+    Row(
         modifier = Modifier
-            .align(Alignment.CenterHorizontally)
-            .width(76.dp * pages.size),
+            .fillMaxWidth()
+            .padding(
+                start = DesignTokens.ContentPadding,
+                end = DesignTokens.ContentPadding,
+                top = DesignTokens.TabChipsRowBottomGap,
+                bottom = DesignTokens.TabChipsRowBottomGap,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         pages.fastForEachIndexed { index, item ->
-            val tabTextStyle =
-                MaterialTheme.typography.button.copy(fontSize = 13.sp, letterSpacing = 0.sp)
-
+            val selected = pagerState.currentPage == index
             if (item.supportSort) {
-                TabClickMenu(
-                    selected = pagerState.currentPage == index,
-                    onClick = {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    },
-                    text = {
-                        ProvideTextStyle(value = tabTextStyle) {
-                            item.text(pagerState.currentPage == index)
-                        }
-                    },
-                    menuContent = {
-                        ListSinglePicker(
-                            itemTitles = item.sortTypes.keys.toImmutableList(),
-                            itemValues = item.sortTypes.values.toImmutableList(),
-                            selectedPosition = item.sortTypes.values.indexOf(item.selectedSortType()),
-                            onItemSelected = { _, _, value, changed ->
-                                if (changed) item.onSelectedSortTypeChange(value)
-                                dismiss()
+                var sortMenuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    FilterChip(
+                        backdrop = LocalPageBackdrop.current,
+                        selected = selected,
+                        onClick = {
+                            if (selected) {
+                                sortMenuExpanded = true
+                            } else {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
                             }
+                        },
+                    ) {
+                        top.yukonga.miuix.kmp.basic.Text(
+                            text = item.label,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (selected) Color.White else MiuixTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDropDown,
+                            contentDescription = null,
+                            tint = if (selected) Color.White else MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
-                )
-            } else {
-                Tab(
-                    text = {
-                        ProvideTextStyle(value = tabTextStyle) {
-                            item.text(pagerState.currentPage == index)
+                    DropdownMenu(
+                        expanded = sortMenuExpanded,
+                        onDismissRequest = { sortMenuExpanded = false },
+                        modifier = Modifier.background(color = MaterialTheme.colors.surface),
+                    ) {
+                        ProvideContentColor(color = ExtendedTheme.colors.text) {
+                            ListSinglePicker(
+                                itemTitles = item.sortTypes.keys.toImmutableList(),
+                                itemValues = item.sortTypes.values.toImmutableList(),
+                                selectedPosition = item.sortTypes.values.indexOf(item.selectedSortType()),
+                                onItemSelected = { _, _, value, changed ->
+                                    if (changed) item.onSelectedSortTypeChange(value)
+                                    sortMenuExpanded = false
+                                }
+                            )
                         }
-                    },
-                    selected = pagerState.currentPage == index,
+                    }
+                }
+            } else {
+                FilterChip(
+                    backdrop = LocalPageBackdrop.current,
+                    selected = selected,
                     onClick = {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(index)
                         }
                     },
-                )
+                ) {
+                    top.yukonga.miuix.kmp.basic.Text(
+                        text = item.label,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (selected) Color.White else MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
     }
@@ -558,13 +599,13 @@ private fun SearchHistoryList(
 private fun SearchTopBar(
     keyword: String,
     onKeywordChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
     onKeywordSubmit: (String) -> Unit = {},
-    onBack: () -> Unit = {},
 ) {
     SearchBox(
         keyword = keyword,
         onKeywordChange = onKeywordChange,
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         onKeywordSubmit = onKeywordSubmit,
         placeholder = {
             Text(
@@ -572,25 +613,7 @@ private fun SearchTopBar(
                 color = ExtendedTheme.colors.onTopBarSurface.copy(alpha = ContentAlpha.medium)
             )
         },
-        prependIcon = {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100))
-                    .debounceClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = LocalIndication.current,
-                        role = Role.Button,
-                        onClick = onBack
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(id = R.string.button_back)
-                )
-            }
-        },
-        shape = RoundedCornerShape(6.dp)
+        shape = CircleShape
     )
 }
 

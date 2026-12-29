@@ -4,13 +4,16 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
@@ -34,24 +37,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.miuix.BlurTopBarScaffold
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
+import com.huanchengfly.tieba.post.ui.miuix.SubpageTopBar
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
+import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebChromeClient
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebViewClient
 import com.huanchengfly.tieba.post.ui.page.webview.isInternalHost
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebView
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSaveableWebViewState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberWebViewNavigator
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -68,6 +74,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 const val LOGIN_URL =
     "https://wappass.baidu.com/passport?login&u=https%3A%2F%2Ftieba.baidu.com%2Findex%2Ftbwise%2Fmine"
@@ -145,66 +152,79 @@ fun LoginPage(
     }
 
     val animatedProgress by animateFloatAsState(targetValue = progress, label = "progress")
+    val snackbarHostState = remember { SnackbarHostState() }
+    var menuExpanded by remember { mutableStateOf(false) }
 
-    MyScaffold(
+    BlurTopBarScaffold(
+        initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
+        snackbarHostState = snackbarHostState,
         topBar = {
-            Toolbar(
-                title = {
-                    Column {
-                        Text(
+            SubpageTopBar(
+                titleContent = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        top.yukonga.miuix.kmp.basic.Text(
                             text = displayPageTitle,
+                            style = MiuixTheme.textStyles.title3,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                         if (isExternalHost) {
-                            Text(
+                            top.yukonga.miuix.kmp.basic.Text(
                                 text = currentHost,
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                color = ExtendedTheme.colors.onTopBarSecondary,
-                                style = MaterialTheme.typography.caption
                             )
                         }
                     }
                 },
-                navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
+                onBack = { navigator.navigateUp() },
                 actions = {
-                    val menuState = rememberMenuState()
-                    ClickMenu(
-                        menuContent = {
-                            DropdownMenuItem(
-                                onClick = {
-                                    webViewNavigator.reload()
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_refresh))
-                            }
-                        },
-                        menuState = menuState,
-                        triggerShape = CircleShape
-                    ) {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center
+                    Box {
+                        GlassActionButton(
+                            backdrop = topBarGlassBackdrop(),
+                            onClick = { menuExpanded = true },
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(id = R.string.btn_more)
+                                contentDescription = stringResource(id = R.string.btn_more),
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(DesignTokens.TopBarIconSize),
                             )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            modifier = Modifier.background(color = MaterialTheme.colors.surface),
+                        ) {
+                            ProvideContentColor(color = ExtendedTheme.colors.text) {
+                                DropdownMenuItem(
+                                    onClick = {
+                                        menuExpanded = false
+                                        webViewNavigator.reload()
+                                    }
+                                ) {
+                                    Text(text = stringResource(id = R.string.title_refresh))
+                                }
+                            }
                         }
                     }
                 },
             )
         }
-    ) { paddingValues ->
-        Box {
-            val snackbarHostState = LocalSnackbarHostState.current
+    ) { topPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            val hostState = LocalSnackbarHostState.current
             WebView(
                 state = webViewState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
+                    .padding(top = topPadding)
+                    .navigationBarsPadding()
+                    .imePadding(),
                 navigator = webViewNavigator,
                 onCreated = {
                     it.settings.apply {
@@ -215,11 +235,11 @@ fun LoginPage(
                         displayZoomControls = false
                     }
                 },
-                client = remember(navigator) {
+                client = remember(navigator, hostState) {
                     LoginWebViewClient(
                         navigator,
                         coroutineScope,
-                        snackbarHostState
+                        hostState
                     )
                 },
                 chromeClient = remember { MyWebChromeClient(context, coroutineScope) }
@@ -228,7 +248,9 @@ fun LoginPage(
             if (isLoading) {
                 LinearProgressIndicator(
                     progress = animatedProgress,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = topPadding)
                 )
             }
         }

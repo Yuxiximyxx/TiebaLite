@@ -34,17 +34,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -74,6 +77,7 @@ fun LoadMoreLayout(
     lazyListState: LazyListState? = null,
     isEmpty: Boolean = lazyListState?.layoutInfo?.totalItemsCount == 0,
     preloadCount: Int = 3,
+    indicatorBottomPadding: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val loadDistance = with(LocalDensity.current) { LoadDistance.toPx() }
@@ -167,11 +171,35 @@ fun LoadMoreLayout(
     ) {
         content()
 
-        Box(modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .offset { IntOffset(0, swipeableState.offset.value.roundToInt()) }
+        val liftTravelPx = with(LocalDensity.current) { DesignTokens.LoadMoreIndicatorPullTravel.toPx() }
+        val pullProgress by remember(loadDistance) {
+            derivedStateOf {
+                ((loadDistance - swipeableState.offset.value) / (2f * loadDistance)).coerceIn(0f, 1f)
+            }
+        }
+        val showIndicator = enableLoadMore && if (indicatorBottomPadding > 0.dp) {
+            pullProgress > 0.001f
+        } else {
+            swipeableState.offset.value != loadDistance
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .then(
+                    if (indicatorBottomPadding > 0.dp) {
+                        Modifier
+                            .padding(bottom = indicatorBottomPadding)
+                            .offset { IntOffset(0, -(pullProgress * liftTravelPx).roundToInt()) }
+                            .graphicsLayer {
+                                alpha = (pullProgress * 4f).coerceIn(0f, 1f)
+                            }
+                    } else {
+                        Modifier.offset { IntOffset(0, swipeableState.offset.value.roundToInt()) }
+                    }
+                )
         ) {
-            if (enableLoadMore && swipeableState.offset.value != loadDistance) {
+            if (showIndicator) {
                 indicator(isLoading, loadEnd, swipeableState.targetValue)
             }
         }

@@ -1,19 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.dialogs
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
@@ -24,16 +22,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.miuix.BlurTopBarScaffold
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
+import com.huanchengfly.tieba.post.ui.miuix.SubpageTopBar
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
+import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.DestinationStyle
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object CopyTextDialogStyle : DestinationStyle.Dialog {
     override val properties: DialogProperties
@@ -53,22 +59,15 @@ fun CopyTextDialogPage(
 ) {
     val context = LocalContext.current
 
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(color = ExtendedTheme.colors.windowBackground)
-    ) {
-        CopyTextPageContent(
-            text = text,
-            onCopy = {
-                TiebaUtil.copyText(context, it)
-            },
-            onCancel = {
-                navigator.navigateUp()
-            }
-        )
-    }
+    CopyTextPageContent(
+        text = text,
+        onCopy = {
+            TiebaUtil.copyText(context, it)
+        },
+        onCancel = {
+            navigator.navigateUp()
+        }
+    )
 }
 
 @Composable
@@ -77,52 +76,60 @@ private fun CopyTextPageContent(
     onCopy: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color = ExtendedTheme.colors.windowBackground)
-            .systemBarsPadding()
-            .padding(bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        TitleCentredToolbar(
-            title = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.title_copy),
-                        style = MaterialTheme.typography.h6,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(id = R.string.tip_copy_text),
-                        style = MaterialTheme.typography.caption
-                    )
-                }
-            },
-            navigationIcon = {
-                IconButton(onClick = onCancel) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(id = R.string.btn_close)
-                    )
-                }
-            }
-        )
+    BlurTopBarScaffold(
+        initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
+        topBar = {
+            SubpageTopBar(
+                titleContent = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        top.yukonga.miuix.kmp.basic.Text(
+                            text = stringResource(id = R.string.title_copy),
+                            style = MiuixTheme.textStyles.title3,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        top.yukonga.miuix.kmp.basic.Text(
+                            text = stringResource(id = R.string.tip_copy_text),
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationButton = {
+                    GlassActionButton(
+                        backdrop = topBarGlassBackdrop(),
+                        onClick = onCancel,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(id = R.string.btn_close),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(DesignTokens.TopBarIconSize),
+                        )
+                    }
+                },
+            )
+        },
+    ) { topPadding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(horizontal = DesignTokens.ContentPadding)
+                .padding(bottom = DesignTokens.ContentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.CardGap),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .weight(1f),
+                    .padding(top = topPadding + DesignTokens.ContentPadding, bottom = 8.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -130,7 +137,8 @@ private fun CopyTextPageContent(
                     Text(
                         text = text,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.body1
+                        style = MaterialTheme.typography.body1,
+                        color = ExtendedTheme.colors.text,
                     )
                 }
             }

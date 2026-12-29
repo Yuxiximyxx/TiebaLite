@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -67,9 +68,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -83,11 +86,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.material.SnackbarHostState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -172,6 +177,7 @@ fun topBarGlassBackdrop(): LayerBackdrop? {
 fun GlassBackdropHost(
     backdrop: LayerBackdrop?,
     background: Color,
+    backgroundBrush: Brush? = null,
     content: @Composable () -> Unit,
 ) {
     val activeBackdrop = if (GlassPrefs.glassEnabled) backdrop else null
@@ -183,7 +189,11 @@ fun GlassBackdropHost(
                     if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop)
                     else Modifier,
                 )
-                .background(background),
+                .background(background)
+                .then(
+                    if (backgroundBrush != null) Modifier.background(backgroundBrush)
+                    else Modifier,
+                ),
         )
         CompositionLocalProvider(LocalPageBackdrop provides activeBackdrop) {
             content()
@@ -481,20 +491,58 @@ fun SubpageTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    SubpageTopBar(
+        titleContent = {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.title3,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        onBack = onBack,
+        actions = actions,
+    )
+}
+
+/**
+ * Custom-title overload of [SubpageTopBar] for pages needing subtitle / animated title / avatar
+ * while keeping the exact same 48dp glass buttons, 16dp edge margin, and 8dp action gap.
+ */
+@Composable
+fun SubpageTopBar(
+    titleContent: @Composable () -> Unit,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    titleHorizontalPadding: Dp = DesignTokens.TopBarTitleHorizontalPadding,
+    applyStatusBarsPadding: Boolean = true,
+    navigationButton: (@Composable () -> Unit)? = null,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .then(if (applyStatusBarsPadding) Modifier.statusBarsPadding() else Modifier)
             .height(DesignTokens.TopBarHeight),
     ) {
-        Text(
-            text = title,
-            style = MiuixTheme.textStyles.title3,
-            fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.Center),
-        )
-        if (onBack != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = titleHorizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            titleContent()
+        }
+        if (navigationButton != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = DesignTokens.ContentPadding),
+            ) {
+                navigationButton()
+            }
+        } else if (onBack != null) {
             GlassBackButton(
                 onClick = onBack,
                 modifier = Modifier
@@ -519,6 +567,8 @@ fun SubpageScaffold(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
+    snackbarHostState: SnackbarHostState? = null,
+    fadeColor: Color = backgroundColor,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     BlurTopBarScaffold(
@@ -527,6 +577,8 @@ fun SubpageScaffold(
         },
         initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
         backgroundColor = backgroundColor,
+        snackbarHostState = snackbarHostState,
+        fadeColor = fadeColor,
         content = content,
     )
 }
@@ -878,6 +930,7 @@ fun HelpSwitchRow(
     help: String? = null,
     enabled: Boolean = true,
 ) {
+    val contentAlpha = if (enabled) 1f else DesignTokens.SettingsDisabledAlpha
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -887,33 +940,35 @@ fun HelpSwitchRow(
                 indication = null,
                 enabled = enabled,
             ) { onCheckedChange(!checked) }
-            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 8.dp),
+            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = DesignTokens.CardGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     fontSize = 16.sp,
-                    color = if (enabled) MiuixTheme.colorScheme.onSurface
-                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
                 )
                 if (help != null) {
                     HelpIcon(title = title, body = help)
                 }
             }
             if (summary != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary,
                     fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = contentAlpha),
                 )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = { if (enabled) onCheckedChange(it) },
-        )
+        Box(modifier = Modifier.alpha(contentAlpha)) {
+            Switch(
+                checked = checked,
+                onCheckedChange = { if (enabled) onCheckedChange(it) },
+            )
+        }
     }
 }
 
@@ -922,9 +977,11 @@ fun HelpRow(
     title: String,
     summary: String? = null,
     help: String? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     endContent: @Composable () -> Unit = {},
 ) {
+    val contentAlpha = if (enabled) 1f else DesignTokens.SettingsDisabledAlpha
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -934,29 +991,31 @@ fun HelpRow(
                     Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        enabled = enabled,
                         onClick = onClick,
                     )
                 } else Modifier,
             )
-            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 8.dp),
+            .padding(horizontal = DesignTokens.CardInnerPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = DesignTokens.CardGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     fontSize = 16.sp,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
                 )
                 if (help != null) {
                     HelpIcon(title = title, body = help)
                 }
             }
             if (summary != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary,
                     fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = contentAlpha),
                 )
             }
         }
@@ -971,6 +1030,7 @@ object GlassDialogRegistry {
         val title: String?,
         val dismissOnClickOutside: Boolean,
         val onDismiss: () -> Unit,
+        val buttons: (@Composable () -> Unit)?,
         val content: @Composable () -> Unit,
     )
 
@@ -985,10 +1045,11 @@ object GlassDialogRegistry {
         title: String?,
         dismissOnClickOutside: Boolean,
         onDismiss: () -> Unit,
+        buttons: (@Composable () -> Unit)?,
         content: @Composable () -> Unit,
     ): Int {
         val id = ++seq
-        current = Req(id, title, dismissOnClickOutside, onDismiss, content)
+        current = Req(id, title, dismissOnClickOutside, onDismiss, buttons, content)
         return id
     }
 
@@ -997,10 +1058,11 @@ object GlassDialogRegistry {
         title: String?,
         dismissOnClickOutside: Boolean,
         onDismiss: () -> Unit,
+        buttons: (@Composable () -> Unit)?,
         content: @Composable () -> Unit,
     ) {
         if (current?.seq == id) {
-            current = Req(id, title, dismissOnClickOutside, onDismiss, content)
+            current = Req(id, title, dismissOnClickOutside, onDismiss, buttons, content)
         }
     }
 
@@ -1018,6 +1080,7 @@ fun GlassDialog(
     title: String? = null,
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean = true,
+    buttons: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     if (GlassDialogRegistry.hostPresent) {
@@ -1026,9 +1089,9 @@ fun GlassDialog(
             if (show) {
                 val id = reqId
                 if (id == null) {
-                    reqId = GlassDialogRegistry.register(title, dismissOnClickOutside, onDismiss, content)
+                    reqId = GlassDialogRegistry.register(title, dismissOnClickOutside, onDismiss, buttons, content)
                 } else {
-                    GlassDialogRegistry.update(id, title, dismissOnClickOutside, onDismiss, content)
+                    GlassDialogRegistry.update(id, title, dismissOnClickOutside, onDismiss, buttons, content)
                 }
             } else {
                 reqId?.let { GlassDialogRegistry.unregister(it) }
@@ -1046,6 +1109,7 @@ fun GlassDialog(
         backdrop = LocalPageBackdrop.current,
         onDismiss = onDismiss,
         dismissOnClickOutside = dismissOnClickOutside,
+        buttons = buttons,
         content = content,
     )
 }
@@ -1066,6 +1130,7 @@ fun GlassDialogHost(backdrop: LayerBackdrop?) {
         backdrop = backdrop,
         onDismiss = { shown?.onDismiss?.invoke() },
         dismissOnClickOutside = shown?.dismissOnClickOutside ?: true,
+        buttons = shown?.buttons,
     ) {
         shown?.content?.invoke()
     }
@@ -1078,6 +1143,7 @@ private fun GlassDialogSurface(
     backdrop: LayerBackdrop?,
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean,
+    buttons: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     GlassDialogShell(
@@ -1102,6 +1168,10 @@ private fun GlassDialogSurface(
                 .verticalScroll(rememberScrollState()),
         ) {
             content()
+        }
+        if (buttons != null) {
+            Spacer(Modifier.height(16.dp))
+            buttons()
         }
     }
 }
@@ -1240,6 +1310,69 @@ fun FloatingFilterChips(
                 )
             }
         }
+    }
+}
+
+/**
+ * Shared floating liquid glass bottom reply capsule shell (ThreadPage & SubPostsPage).
+ * Detached from screen edges: 16dp horizontal margin, 16dp bottom gap above navigationBars,
+ * 52dp height, full pill shape, real Kyant liquid glass when [backdrop] is provided.
+ * Must be rendered as a sibling overlay OUTSIDE the content recording tree (sampling red line §6.2).
+ */
+@Composable
+fun FloatingReplyCapsuleBar(
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val dark = isDarkSurface()
+    val activeBackdrop = if (GlassPrefs.glassEnabled) backdrop else null
+    val capsuleShape = RoundedCornerShape(percent = 50)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.30f else 0.12f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = DesignTokens.ContentPadding,
+                end = DesignTokens.ContentPadding,
+                bottom = DesignTokens.DockBottomGap,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesignTokens.ReplyCapsuleHeight)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = capsuleShape,
+                    clip = false,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor,
+                )
+                .then(
+                    if (activeBackdrop != null) {
+                        Modifier
+                            .liquidGlass(activeBackdrop, capsuleShape, liquidGlassTint())
+                            .border(1.dp, DesignTokens.glassBorder(dark), capsuleShape)
+                    } else {
+                        Modifier
+                            .background(DesignTokens.cardSurface(dark), capsuleShape)
+                            .border(1.dp, DesignTokens.cardBorder(dark), capsuleShape)
+                    },
+                )
+                .clip(capsuleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .then(modifier)
+                .padding(horizontal = DesignTokens.ReplyCapsuleInnerHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DesignTokens.ActionButtonGap),
+            content = content,
+        )
     }
 }
 

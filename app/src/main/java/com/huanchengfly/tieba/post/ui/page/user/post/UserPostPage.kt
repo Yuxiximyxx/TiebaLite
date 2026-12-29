@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -31,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.airbnb.lottie.compose.LottieAnimation
@@ -45,7 +49,8 @@ import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
@@ -74,6 +79,8 @@ fun UserPostPage(
     isThread: Boolean = true,
     fluid: Boolean = false,
     enablePullRefresh: Boolean = false,
+    topPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     viewModel: UserPostViewModel = pageViewModel(key = if (isThread) "user_thread_$uid" else "user_post_$uid"),
 ) {
     val navigator = LocalNavigator.current
@@ -125,168 +132,191 @@ fun UserPostPage(
         viewModel.send(UserPostUiIntent.Refresh(uid, isThread))
     }
 
-    StateScreen(
-        modifier = Modifier.fillMaxSize(),
-        isEmpty = isEmpty,
-        isError = isError,
-        isLoading = isRefreshing,
-        onReload = {
-            viewModel.send(UserPostUiIntent.Refresh(uid, isThread))
-        },
-        loadingScreen = {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Column {
-                    repeat(4) {
-                        FeedCardPlaceholder()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + DesignTokens.NoDockBottomPadding
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        StateScreen(
+            modifier = Modifier.fillMaxSize(),
+            isEmpty = isEmpty,
+            isError = isError,
+            isLoading = isRefreshing,
+            onReload = {
+                viewModel.send(UserPostUiIntent.Refresh(uid, isThread))
+            },
+            loadingScreen = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = topPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column {
+                        repeat(4) {
+                            FeedCardPlaceholder()
+                        }
                     }
                 }
-            }
-        },
-        errorScreen = { ErrorScreen(error = error.getOrNull()) },
-        emptyScreen = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                if (hidePost) {
-                    TipScreen(
-                        title = { Text(text = stringResource(id = R.string.title_user_hide_post)) },
-                        image = {
-                            val composition by rememberLottieComposition(
-                                LottieCompositionSpec.RawRes(
-                                    R.raw.lottie_hide
+            },
+            errorScreen = { ErrorScreen(error = error.getOrNull()) },
+            emptyScreen = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = topPadding + 16.dp, bottom = bottomPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    if (hidePost) {
+                        TipScreen(
+                            title = { Text(text = stringResource(id = R.string.title_user_hide_post)) },
+                            image = {
+                                val composition by rememberLottieComposition(
+                                    LottieCompositionSpec.RawRes(
+                                        R.raw.lottie_hide
+                                    )
                                 )
-                            )
-                            LottieAnimation(
-                                composition = composition,
-                                iterations = LottieConstants.IterateForever,
-                                modifier = Modifier
-                                    .padding(vertical = 16.dp)
-                                    .fillMaxWidth()
-                                    .aspectRatio(2.5f)
-                            )
-                        },
-                        scrollable = false,
-                    )
-                } else {
-                    TipScreen(
-                        title = { Text(text = stringResource(id = R.string.title_empty)) },
-                        image = {
-                            val composition by rememberLottieComposition(
-                                LottieCompositionSpec.RawRes(
-                                    R.raw.lottie_empty_box
+                                LottieAnimation(
+                                    composition = composition,
+                                    iterations = LottieConstants.IterateForever,
+                                    modifier = Modifier
+                                        .padding(vertical = 16.dp)
+                                        .fillMaxWidth()
+                                        .aspectRatio(2.5f)
                                 )
-                            )
-                            LottieAnimation(
-                                composition = composition,
-                                iterations = LottieConstants.IterateForever,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(2f)
-                            )
-                        },
-                        actions = {
-                            if (canReload) {
-                                Button(onClick = { reload() }) {
-                                    Text(text = stringResource(id = R.string.btn_refresh))
+                            },
+                            scrollable = false,
+                        )
+                    } else {
+                        TipScreen(
+                            title = { Text(text = stringResource(id = R.string.title_empty)) },
+                            image = {
+                                val composition by rememberLottieComposition(
+                                    LottieCompositionSpec.RawRes(
+                                        R.raw.lottie_empty_box
+                                    )
+                                )
+                                LottieAnimation(
+                                    composition = composition,
+                                    iterations = LottieConstants.IterateForever,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(2f)
+                                )
+                            },
+                            actions = {
+                                if (canReload) {
+                                    Button(onClick = { reload() }) {
+                                        Text(text = stringResource(id = R.string.btn_refresh))
+                                    }
+                                }
+                            },
+                            scrollable = false,
+                        )
+                    }
+                }
+            },
+        ) {
+            val pullRefreshState = rememberPullRefreshState(
+                refreshing = isRefreshing,
+                onRefresh = ::reload
+            )
+
+            val lazyListState = rememberLazyListState()
+
+            val pullRefreshModifier =
+                if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
+
+            Box(modifier = pullRefreshModifier) {
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = {
+                        viewModel.send(UserPostUiIntent.LoadMore(uid, isThread, currentPage))
+                    },
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                    indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorGap,
+                ) {
+                    UserPostList(
+                        data = posts,
+                        fluid = fluid,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
+                        header = header,
+                        lazyListState = lazyListState,
+                        onClickItem = { threadId, postId, isSubPost ->
+                            if (postId == null) {
+                                navigator.navigate(ThreadPageDestination(threadId))
+                            } else {
+                                if (isSubPost) {
+                                    navigator.navigate(
+                                        SubPostsPageDestination(
+                                            threadId = threadId,
+                                            subPostId = postId,
+                                            loadFromSubPost = true
+                                        )
+                                    )
+                                } else {
+                                    navigator.navigate(
+                                        ThreadPageDestination(
+                                            threadId,
+                                            postId = postId,
+                                            scrollToReply = true
+                                        )
+                                    )
                                 }
                             }
                         },
-                        scrollable = false,
+                        onAgreeItem = {
+                            viewModel.send(
+                                UserPostUiIntent.Agree(
+                                    it.thread_id,
+                                    it.post_id,
+                                    it.agree?.hasAgree ?: 0
+                                )
+                            )
+                        },
+                        onClickReply = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    it.thread_id,
+                                    it.forum_id,
+                                    scrollToReply = true
+                                )
+                            )
+                        },
+                        onClickUser = {
+                            navigator.navigate(UserProfilePageDestination(it))
+                        },
+                        onClickForum = {
+                            navigator.navigate(ForumPageDestination(it))
+                        },
+                        onClickOriginThread = {
+                            navigator.navigate(ThreadPageDestination(it))
+                        },
                     )
                 }
-            }
-        },
-    ) {
-        val pullRefreshState = rememberPullRefreshState(
-            refreshing = isRefreshing,
-            onRefresh = ::reload
-        )
 
-        val lazyListState = rememberLazyListState()
-
-        val pullRefreshModifier =
-            if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
-
-        Box(modifier = pullRefreshModifier) {
-            LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(UserPostUiIntent.LoadMore(uid, isThread, currentPage))
-                },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState
-            ) {
-                UserPostList(
-                    data = posts,
-                    fluid = fluid,
-                    lazyListState = lazyListState,
-                    onClickItem = { threadId, postId, isSubPost ->
-                        if (postId == null) {
-                            navigator.navigate(ThreadPageDestination(threadId))
-                        } else {
-                            if (isSubPost) {
-                                navigator.navigate(
-                                    SubPostsPageDestination(
-                                        threadId = threadId,
-                                        subPostId = postId,
-                                        loadFromSubPost = true
-                                    )
-                                )
-                            } else {
-                                navigator.navigate(
-                                    ThreadPageDestination(
-                                        threadId,
-                                        postId = postId,
-                                        scrollToReply = true
-                                    )
-                                )
-                            }
-                        }
-                    },
-                    onAgreeItem = {
-                        viewModel.send(
-                            UserPostUiIntent.Agree(
-                                it.thread_id,
-                                it.post_id,
-                                it.agree?.hasAgree ?: 0
-                            )
-                        )
-                    },
-                    onClickReply = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.thread_id,
-                                it.forum_id,
-                                scrollToReply = true
-                            )
-                        )
-                    },
-                    onClickUser = {
-                        navigator.navigate(UserProfilePageDestination(it))
-                    },
-                    onClickForum = {
-                        navigator.navigate(ForumPageDestination(it))
-                    },
-                    onClickOriginThread = {
-                        navigator.navigate(ThreadPageDestination(it))
-                    },
+                PullRefreshIndicator(
+                    refreshing = isRefreshing,
+                    state = pullRefreshState,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                    backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
+                    contentColor = ExtendedTheme.colors.primary,
+                    scale = true,
                 )
             }
-
-            PullRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
-                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                contentColor = ExtendedTheme.colors.primary,
-            )
+        }
+        if (header != null && isEmpty) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = topPadding),
+            ) {
+                header()
+            }
         }
     }
 }
@@ -295,6 +325,9 @@ fun UserPostPage(
 private fun UserPostList(
     data: ImmutableList<PostListItemData>,
     fluid: Boolean = false,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     lazyListState: LazyListState = rememberLazyListState(),
     onClickItem: (threadId: Long, postId: Long?, isSubPost: Boolean) -> Unit = { _, _, _ -> },
     onAgreeItem: (PostInfoList) -> Unit = {},
@@ -303,7 +336,15 @@ private fun UserPostList(
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (threadId: Long) -> Unit = {},
 ) {
-    MyLazyColumn(state = lazyListState) {
+    MyLazyColumn(
+        state = lazyListState,
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+    ) {
+        if (header != null) {
+            item(key = "Header") {
+                header()
+            }
+        }
         items(
             items = data,
             key = {

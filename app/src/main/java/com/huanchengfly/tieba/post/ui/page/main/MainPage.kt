@@ -32,13 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +56,7 @@ import com.huanchengfly.tieba.post.ui.miuix.GlassHelp
 import com.huanchengfly.tieba.post.ui.miuix.GlassPrefs
 import com.huanchengfly.tieba.post.ui.miuix.LocalContentBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.LocalPageBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.SiblingTopBarBlurBand
 import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
@@ -77,8 +71,6 @@ import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootNavGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -153,9 +145,8 @@ fun MainPage(
     val contentBackdrop = rememberLayerBackdrop()
     val activePageBackdrop = if (GlassPrefs.glassEnabled) pageBackdrop else null
     val activeContentBackdrop = if (GlassPrefs.glassEnabled) contentBackdrop else null
-    val topBarTotalHeight = statusBarTopInset() + 68.dp
+    val topBarTotalHeight = statusBarTopInset() + DesignTokens.MainTopBarHeight
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val blurTint = surfaceColor.copy(alpha = DesignTokens.TopBarBlurTintAlpha)
 
     ProvideNavigator(navigator = navigator) {
         Box(
@@ -204,37 +195,11 @@ fun MainPage(
             }
 
             // Layer 2A: Sibling progressive 24dp Kyant backdrop blur band (zero nesting, zero haze!)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(topBarTotalHeight)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.Black,
-                                0.58f to Color.Black.copy(alpha = 0.78f),
-                                1f to Color.Transparent,
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                    .then(
-                        if (activeContentBackdrop != null) {
-                            Modifier.drawBackdrop(
-                                backdrop = activeContentBackdrop,
-                                shape = { RectangleShape },
-                                effects = { blur(DesignTokens.TopBarBlurRadius.toPx()) },
-                                highlight = { null },
-                                shadow = { null },
-                                onDrawSurface = { drawRect(blurTint) },
-                            )
-                        } else {
-                            Modifier.background(surfaceColor.copy(alpha = 0.94f))
-                        },
-                    ),
+            SiblingTopBarBlurBand(
+                height = topBarTotalHeight,
+                contentBackdrop = activeContentBackdrop,
+                surfaceColor = surfaceColor,
+                modifier = Modifier.align(Alignment.TopCenter),
             )
 
             // Layer 2B: Crisp active tab header sitting ABOVE the progressive blur band

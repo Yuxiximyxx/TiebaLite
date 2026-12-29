@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,7 +34,6 @@ import androidx.compose.material.Card
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -75,13 +77,14 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
+import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.CounterTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -101,6 +104,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 
 @AndroidEntryPoint
@@ -474,6 +478,8 @@ fun PageEditProfile(
         EditProfileState::isLoading,
         initial = false
     )
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = navBottom + DesignTokens.NoDockBottomPadding
     if (!isLoading) {
         val uiState by viewModel.uiState.collectAsState()
         var sex by remember { mutableIntStateOf(uiState.sex) }
@@ -481,48 +487,55 @@ fun PageEditProfile(
         val birthdayShowStatus by remember { mutableStateOf(uiState.birthdayShowStatus) }
         var intro by remember { mutableStateOf(uiState.intro) }
         var nickName by remember { mutableStateOf(uiState.nickName) }
-        Scaffold(
-            topBar = {
-                Toolbar(
-                    title = stringResource(id = R.string.title_activity_edit_profile),
-                    navigationIcon = { BackNavigationIcon { onBackPressed() } },
-                    actions = {
-                        ActionItem(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_round_save_24),
-                            contentDescription = stringResource(id = R.string.button_save_profile)
+        var lastSaveClickTime by remember { mutableLongStateOf(0L) }
+        SubpageScaffold(
+            title = stringResource(id = R.string.title_activity_edit_profile),
+            onBack = onBackPressed,
+            actions = {
+                GlassActionButton(
+                    backdrop = topBarGlassBackdrop(),
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        if (now - lastSaveClickTime < 500L) return@GlassActionButton
+                        lastSaveClickTime = now
+                        if (sex != uiState.sex ||
+                            birthdayTime != uiState.birthdayTime ||
+                            birthdayShowStatus != uiState.birthdayShowStatus ||
+                            intro != uiState.intro ||
+                            nickName != uiState.nickName
                         ) {
-                            if (sex != uiState.sex ||
-                                birthdayTime != uiState.birthdayTime ||
-                                birthdayShowStatus != uiState.birthdayShowStatus ||
-                                intro != uiState.intro ||
-                                nickName != uiState.nickName
-                            ) {
-                                if (nickName.isNotEmpty()) {
-                                    viewModel.send(
-                                        EditProfileIntent.Submit(
-                                            sex,
-                                            birthdayTime,
-                                            birthdayShowStatus,
-                                            intro ?: "",
-                                            nickName
-                                        )
+                            if (nickName.isNotEmpty()) {
+                                viewModel.send(
+                                    EditProfileIntent.Submit(
+                                        sex,
+                                        birthdayTime,
+                                        birthdayShowStatus,
+                                        intro ?: "",
+                                        nickName
                                     )
-                                }
-                            } else {
-                                viewModel.send(EditProfileIntent.SubmitWithoutChange)
+                                )
                             }
+                        } else {
+                            viewModel.send(EditProfileIntent.SubmitWithoutChange)
                         }
-                    }
-                )
+                    },
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_save_24),
+                        contentDescription = stringResource(id = R.string.button_save_profile),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(DesignTokens.TopBarIconSize),
+                    )
+                }
             },
-        ) { contentPadding ->
+        ) { topPadding ->
             Column(
                 modifier = Modifier
-                    .padding(contentPadding)
-                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
-                    .imePadding()
                     .fillMaxSize()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
+                    .padding(top = topPadding, bottom = bottomPadding)
+                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
             ) {
                 val dialogState = rememberDialogState()
                 Dialog(
@@ -562,20 +575,16 @@ fun PageEditProfile(
             }
         }
     } else {
-        Scaffold(
-            topBar = {
-                Toolbar(
-                    title = stringResource(id = R.string.title_activity_edit_profile),
-                    navigationIcon = { BackNavigationIcon { onBackPressed() } }
-                )
-            },
-        ) { contentPadding ->
+        SubpageScaffold(
+            title = stringResource(id = R.string.title_activity_edit_profile),
+            onBack = onBackPressed,
+        ) { topPadding ->
             Column(
                 modifier = Modifier
-                    .padding(contentPadding)
-                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .padding(top = topPadding, bottom = bottomPadding)
+                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
             ) {
                 Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
                 EditProfileCard(

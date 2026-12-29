@@ -6,8 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -34,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.material.placeholder
@@ -48,7 +53,9 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.common.theme.compose.Yellow
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HotTopicListPageDestination
@@ -73,6 +80,26 @@ import com.ramcosta.composedestinations.annotation.Destination
 @Composable
 fun HotPage(
     viewModel: HotViewModel = pageViewModel()
+) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    SubpageScaffold(
+        title = stringResource(id = R.string.title_hot),
+    ) { topPadding ->
+        HotPageContent(
+            viewModel = viewModel,
+            topPadding = topPadding,
+            bottomPadding = navBottom + DesignTokens.NoDockBottomPadding,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+fun HotPageContent(
+    viewModel: HotViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(HotUiIntent.Load)
@@ -115,7 +142,13 @@ fun HotPage(
         MyLazyColumn(
             modifier = Modifier
                 .fillMaxWidth(),
+            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         ) {
+            if (header != null) {
+                item(key = "Header") {
+                    header()
+                }
+            }
             if (topicList.isNotEmpty()) {
                 item(key = "TopicHeader") {
                     Container {
@@ -374,9 +407,12 @@ fun HotPage(
         PullRefreshIndicator(
             refreshing = isLoading,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
+            backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
+            scale = true,
         )
     }
 }

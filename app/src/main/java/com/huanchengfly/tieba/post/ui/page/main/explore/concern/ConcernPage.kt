@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
 import com.huanchengfly.tieba.post.arch.CommonUiEvent.ScrollToTop.bindScrollToTopEvent
@@ -23,7 +25,8 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -39,7 +42,11 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ConcernPage(
-    viewModel: ConcernViewModel = pageViewModel()
+    viewModel: ConcernViewModel = pageViewModel(),
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
+    indicatorBottomPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(ConcernUiIntent.Refresh)
@@ -82,12 +89,19 @@ fun ConcernPage(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(ConcernUiIntent.LoadMore(nextPageTag)) },
             lazyListState = lazyListState,
+            indicatorBottomPadding = indicatorBottomPadding,
         ) {
             MyLazyColumn(
                 state = lazyListState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
             ) {
+                if (header != null) {
+                    item(key = "Header") {
+                        header()
+                    }
+                }
                 itemsIndexed(
                     items = data,
                     key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
@@ -146,9 +160,12 @@ fun ConcernPage(
         PullRefreshIndicator(
             refreshing = isRefreshing,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topPadding),
+            backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
+            scale = true,
         )
     }
 }

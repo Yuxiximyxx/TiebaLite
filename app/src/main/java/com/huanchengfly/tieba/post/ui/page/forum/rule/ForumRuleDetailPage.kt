@@ -2,8 +2,10 @@ package com.huanchengfly.tieba.post.ui.page.forum.rule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,14 +24,13 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.SubpageScaffold
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -79,34 +80,33 @@ fun ForumRuleDetailPage(
         initial = null
     )
 
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     ProvideNavigator(navigator = navigator) {
-        StateScreen(
-            modifier = Modifier.fillMaxSize(),
-            isEmpty = data.isEmpty(),
-            isError = error != null,
-            isLoading = isLoading,
-            onReload = {
-                viewModel.send(ForumRuleDetailUiIntent.Load(forumId))
-            },
-            errorScreen = { ErrorScreen(error = error.getOrNull()) }
-        ) {
-            MyScaffold(
-                topBar = {
-                    TitleCentredToolbar(
-                        title = { Text(text = stringResource(id = R.string.title_forum_rule)) },
-                        navigationIcon = {
-                            BackNavigationIcon {
-                                navigator.navigateUp()
-                            }
-                        }
-                    )
-                }
+        SubpageScaffold(
+            title = stringResource(id = R.string.title_forum_rule),
+            onBack = { navigator.navigateUp() },
+        ) { topPadding ->
+            StateScreen(
+                modifier = Modifier.fillMaxSize(),
+                isEmpty = data.isEmpty(),
+                isError = error != null,
+                isLoading = isLoading,
+                onReload = {
+                    viewModel.send(ForumRuleDetailUiIntent.Load(forumId))
+                },
+                errorScreen = { ErrorScreen(error = error.getOrNull()) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            top = topPadding + DesignTokens.ContentPadding,
+                            bottom = navBottom + DesignTokens.NoDockBottomPadding,
+                            start = DesignTokens.ContentPadding,
+                            end = DesignTokens.ContentPadding,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(text = title, style = MaterialTheme.typography.h5)

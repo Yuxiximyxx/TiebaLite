@@ -28,6 +28,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
@@ -70,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
@@ -93,6 +95,12 @@ import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.miuix.BlurTopBarScaffold
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.GlassActionButton
+import com.huanchengfly.tieba.post.ui.miuix.SubpageTopBar
+import com.huanchengfly.tieba.post.ui.miuix.statusBarTopInset
+import com.huanchengfly.tieba.post.ui.miuix.topBarGlassBackdrop
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.page.user.edit.EditProfileActivity
@@ -100,16 +108,13 @@ import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
-import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
@@ -117,7 +122,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
-import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -134,6 +138,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
@@ -196,40 +201,55 @@ fun UserProfilePage(
         }
     )
 
+    var showToolbarTitle by remember { mutableStateOf(false) }
+
     ProvideNavigator(navigator = navigator) {
-        StateScreen(
-            modifier = Modifier.fillMaxSize(),
-            isEmpty = isEmpty,
-            isError = isError,
-            isLoading = isRefreshing,
-            onReload = { viewModel.send(UserProfileUiIntent.Refresh(uid)) },
-            errorScreen = { ErrorScreen(error = error.getOrNull()) }
-        ) {
-            user?.let {
-                UserProfileContent(
-                    user = it,
-                    showActionBtn = account != null,
-                    disableButton = disableButton,
+        BlurTopBarScaffold(
+            initialTopBarHeight = statusBarTopInset() + DesignTokens.TopBarHeight,
+            topBar = {
+                UserProfileToolbar(
+                    user = user,
                     isSelf = isSelf,
+                    showTitle = showToolbarTitle,
                     onBack = { navigator.navigateUp() },
-                    onFollow = {
-                        viewModel.send(
-                            UserProfileUiIntent.Follow(
-                                it.get { portrait },
-                                account!!.tbs,
-                            )
-                        )
-                    },
-                    onUnfollow = {
-                        viewModel.send(
-                            UserProfileUiIntent.Unfollow(
-                                it.get { portrait },
-                                account!!.tbs,
-                            )
-                        )
-                    },
                     onSetUserBlack = { viewModel.send(UserProfileUiIntent.GetUserBlackInfo(uid)) },
                 )
+            }
+        ) { topPadding ->
+            StateScreen(
+                modifier = Modifier.fillMaxSize(),
+                isEmpty = isEmpty,
+                isError = isError,
+                isLoading = isRefreshing,
+                onReload = { viewModel.send(UserProfileUiIntent.Refresh(uid)) },
+                errorScreen = { ErrorScreen(error = error.getOrNull()) }
+            ) {
+                user?.let {
+                    UserProfileContent(
+                        user = it,
+                        topPadding = topPadding,
+                        onShowTitleChange = { show -> showToolbarTitle = show },
+                        showActionBtn = account != null,
+                        disableButton = disableButton,
+                        isSelf = isSelf,
+                        onFollow = {
+                            viewModel.send(
+                                UserProfileUiIntent.Follow(
+                                    it.get { portrait },
+                                    account!!.tbs,
+                                )
+                            )
+                        },
+                        onUnfollow = {
+                            viewModel.send(
+                                UserProfileUiIntent.Unfollow(
+                                    it.get { portrait },
+                                    account!!.tbs,
+                                )
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -361,38 +381,38 @@ fun PermissionSettingDialogM2(
 @Composable
 private fun UserProfileContent(
     user: ImmutableHolder<User>,
+    topPadding: Dp,
+    onShowTitleChange: (Boolean) -> Unit,
     showActionBtn: Boolean,
     disableButton: Boolean,
     isSelf: Boolean,
-    onBack: () -> Unit,
     onFollow: () -> Unit,
     onUnfollow: () -> Unit,
-    onSetUserBlack: () -> Unit,
 ) {
     when (LocalWindowSizeClass.current.widthSizeClass) {
         WindowWidthSizeClass.Expanded -> {
             UserProfileContentExpanded(
                 user = user,
+                topPadding = topPadding,
+                onShowTitleChange = onShowTitleChange,
                 showActionBtn = showActionBtn,
                 disableButton = disableButton,
                 isSelf = isSelf,
-                onBack = onBack,
                 onFollow = onFollow,
                 onUnfollow = onUnfollow,
-                onSetUserBlack = onSetUserBlack,
             )
         }
 
         else -> {
             UserProfileContentNormal(
                 user = user,
+                topPadding = topPadding,
+                onShowTitleChange = onShowTitleChange,
                 showActionBtn = showActionBtn,
                 disableButton = disableButton,
                 isSelf = isSelf,
-                onBack = onBack,
                 onFollow = onFollow,
                 onUnfollow = onUnfollow,
-                onSetUserBlack = onSetUserBlack,
             )
         }
     }
@@ -400,7 +420,7 @@ private fun UserProfileContent(
 
 @Composable
 private fun UserProfileToolbar(
-    user: ImmutableHolder<User>,
+    user: ImmutableHolder<User>?,
     isSelf: Boolean,
     showTitle: Boolean,
     onSetUserBlack: () -> Unit,
@@ -408,74 +428,84 @@ private fun UserProfileToolbar(
 ) {
     val context = LocalContext.current
     val account = LocalAccount.current
+    var menuExpanded by remember { mutableStateOf(false) }
 
-    Toolbar(
-        title = {
+    SubpageTopBar(
+        titleContent = {
             AnimatedVisibility(
-                visible = showTitle,
+                visible = showTitle && user != null,
                 enter = fadeIn(),
-                exit = fadeOut()
+                exit = fadeOut(),
             ) {
-                ToolbarUserTitle(user = user)
+                user?.let { ToolbarUserTitle(user = it) }
             }
         },
-        navigationIcon = {
-            BackNavigationIcon(onBackPressed = onBack)
-        },
+        onBack = onBack,
         actions = {
-            user.takeUnless { isSelf }?.let {
-                ClickMenu(
-                    menuContent = {
-                        DropdownMenuItem(
-                            onClick = {
-                                BlockManager.addBlockAsync(
-                                    Block(
-                                        category = Block.CATEGORY_BLACK_LIST,
-                                        type = Block.TYPE_USER,
-                                        username = it.get { name }.ifEmpty { it.get { nameShow } },
-                                        uid = it.get { id }.toString()
-                                    )
-                                ) {
-                                    if (it) context.toastShort(R.string.toast_add_success)
-                                }
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
-                        }
-                        DropdownMenuItem(
-                            onClick = {
-                                BlockManager.addBlockAsync(
-                                    Block(
-                                        category = Block.CATEGORY_WHITE_LIST,
-                                        type = Block.TYPE_USER,
-                                        username = it.get { name }.ifEmpty { it.get { nameShow } },
-                                        uid = it.get { id }.toString()
-                                    )
-                                ) {
-                                    if (it) context.toastShort(R.string.toast_add_success)
-                                }
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
-                        }
-                        if (account != null) {
-                            DropdownMenuItem(
-                                onClick = onSetUserBlack
-                            ) {
-                                Text(text = stringResource(id = R.string.ban_interact))
-                            }
-                        }
-                    },
-                    triggerShape = CircleShape
-                ) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
+            user?.takeUnless { isSelf }?.let { targetUser ->
+                Box {
+                    GlassActionButton(
+                        backdrop = topBarGlassBackdrop(),
+                        onClick = { menuExpanded = true },
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.NoAccounts,
-                            contentDescription = stringResource(id = R.string.btn_block)
+                            contentDescription = stringResource(id = R.string.btn_block),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(DesignTokens.TopBarIconSize),
                         )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        modifier = Modifier.background(color = MaterialTheme.colors.surface),
+                    ) {
+                        ProvideContentColor(color = ExtendedTheme.colors.text) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    menuExpanded = false
+                                    BlockManager.addBlockAsync(
+                                        Block(
+                                            category = Block.CATEGORY_BLACK_LIST,
+                                            type = Block.TYPE_USER,
+                                            username = targetUser.get { name }.ifEmpty { targetUser.get { nameShow } },
+                                            uid = targetUser.get { id }.toString()
+                                        )
+                                    ) {
+                                        if (it) context.toastShort(R.string.toast_add_success)
+                                    }
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
+                            }
+                            DropdownMenuItem(
+                                onClick = {
+                                    menuExpanded = false
+                                    BlockManager.addBlockAsync(
+                                        Block(
+                                            category = Block.CATEGORY_WHITE_LIST,
+                                            type = Block.TYPE_USER,
+                                            username = targetUser.get { name }.ifEmpty { targetUser.get { nameShow } },
+                                            uid = targetUser.get { id }.toString()
+                                        )
+                                    ) {
+                                        if (it) context.toastShort(R.string.toast_add_success)
+                                    }
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
+                            }
+                            if (account != null) {
+                                DropdownMenuItem(
+                                    onClick = {
+                                        menuExpanded = false
+                                        onSetUserBlack()
+                                    }
+                                ) {
+                                    Text(text = stringResource(id = R.string.ban_interact))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -487,223 +517,240 @@ private fun UserProfileToolbar(
 @Composable
 private fun UserProfileContentNormal(
     user: ImmutableHolder<User>,
+    topPadding: Dp,
+    onShowTitleChange: (Boolean) -> Unit,
     showActionBtn: Boolean,
     disableButton: Boolean,
     isSelf: Boolean,
-    onBack: () -> Unit,
     onFollow: () -> Unit,
     onUnfollow: () -> Unit,
-    onSetUserBlack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val topPaddingPx = with(density) { topPadding.toPx() }
 
     var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }
     var headerHeight by rememberSaveable {
         mutableFloatStateOf(
             with(density) {
-                (96.dp + 16.dp).toPx()
+                (topPadding + 96.dp + 16.dp + 48.dp).toPx()
             }
         )
     }
 
-    val isShowHeaderArea by remember {
+    val isShowHeaderArea by remember(topPaddingPx) {
         derivedStateOf {
-            heightOffset.absoluteValue < headerHeight
+            heightOffset.absoluteValue < (headerHeight - topPaddingPx).coerceAtLeast(1f)
         }
     }
 
-    MyScaffold(
-        topBar = {
-            UserProfileToolbar(
-                user = user,
-                isSelf = isSelf,
-                showTitle = !isShowHeaderArea,
-                onBack = onBack,
-                onSetUserBlack = onSetUserBlack,
-            )
-        }
-    ) { paddingValues ->
-        var isFakeRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isShowHeaderArea) {
+        onShowTitleChange(!isShowHeaderArea)
+    }
 
-        LaunchedEffect(isFakeRefreshing) {
-            if (isFakeRefreshing) {
-                delay(1000)
-                isFakeRefreshing = false
-            }
-        }
+    var isFakeRefreshing by remember { mutableStateOf(false) }
 
-        PullToRefreshLayout(
-            refreshing = isFakeRefreshing,
-            onRefresh = {
-                coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(key = "user_profile"))
-                isFakeRefreshing = true
+    LaunchedEffect(isFakeRefreshing) {
+        if (isFakeRefreshing) {
+            delay(1000)
+            isFakeRefreshing = false
+        }
+    }
+
+    PullToRefreshLayout(
+        refreshing = isFakeRefreshing,
+        indicator = { isRefreshingNow, willLoad ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding + 8.dp),
+            ) {
+                Text(
+                    text = if (isRefreshingNow || willLoad)
+                        stringResource(id = R.string.release_to_refresh)
+                    else stringResource(id = R.string.pull_down_to_refresh),
+                    modifier = Modifier.align(Alignment.Center),
+                    style = MaterialTheme.typography.caption,
+                )
             }
-        ) {
-            val headerNestedScrollConnection = remember {
-                object : NestedScrollConnection {
-                    override fun onPreScroll(
-                        available: Offset,
-                        source: NestedScrollSource,
-                    ): Offset {
-                        if (available.y < 0) {
-                            val prevHeightOffset = heightOffset
-                            heightOffset = max(heightOffset + available.y, -headerHeight)
-                            if (prevHeightOffset != heightOffset) {
-                                return available.copy(x = 0f)
-                            }
+        },
+        onRefresh = {
+            coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(key = "user_profile"))
+            isFakeRefreshing = true
+        }
+    ) {
+        val headerNestedScrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (available.y < 0) {
+                        val prevHeightOffset = heightOffset
+                        heightOffset = max(heightOffset + available.y, -headerHeight)
+                        if (prevHeightOffset != heightOffset) {
+                            return available.copy(x = 0f)
                         }
-
-                        return Offset.Zero
                     }
 
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource,
-                    ): Offset {
-                        if (available.y > 0f) {
-                            // Adjust the height offset in case the consumed delta Y is less than what was
-                            // recorded as available delta Y in the pre-scroll.
-                            val prevHeightOffset = heightOffset
-                            heightOffset = min(heightOffset + available.y, 0f)
-                            if (prevHeightOffset != heightOffset) {
-                                return available.copy(x = 0f)
-                            }
-                        }
+                    return Offset.Zero
+                }
 
-                        return Offset.Zero
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (available.y > 0f) {
+                        // Adjust the height offset in case the consumed delta Y is less than what was
+                        // recorded as available delta Y in the pre-scroll.
+                        val prevHeightOffset = heightOffset
+                        heightOffset = min(heightOffset + available.y, 0f)
+                        if (prevHeightOffset != heightOffset) {
+                            return available.copy(x = 0f)
+                        }
                     }
+
+                    return Offset.Zero
                 }
             }
+        }
 
-            ProvideContentColor(color = ExtendedTheme.colors.text) {
-                Column(
-                    modifier = Modifier
-                        .padding(paddingValues)
-                        .nestedScroll(headerNestedScrollConnection)
-                ) {
-                    val pages = remember {
-                        listOfNotNull(
-                            UserProfilePageData(
-                                id = "threads",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_threads_tab,
-                                        it.get { thread_num }.getShortNumString()
-                                    )
-                                },
-                                content = { user, fluid ->
-                                    UserPostPage(
-                                        uid = user.get { id },
-                                        isThread = true,
-                                        fluid = fluid,
-                                    )
-                                }
-                            ),
-                            UserProfilePageData(
-                                id = "posts",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_posts_tab,
-                                        it.get { post_num }.getShortNumString()
-                                    )
-                                },
-                                content = { user, fluid ->
-                                    UserPostPage(
-                                        uid = user.get { id },
-                                        isThread = false,
-                                        fluid = fluid,
-                                    )
-                                }
-                            ).takeIf { isSelf },
-                            UserProfilePageData(
-                                id = "concern_forums",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_concern_forums_tab,
-                                        it.get { my_like_num }.toString()
-                                    )
-                                },
-                                content = { user, fluid ->
-                                    UserLikeForumPage(
-                                        uid = user.get { id },
-                                        fluid = fluid,
-                                    )
-                                }
-                            ),
-                        ).toImmutableList()
-                    }
-                    val pagerState = rememberPagerState { pages.size }
-
-                    val containerHeight by remember {
-                        derivedStateOf {
-                            with(density) {
-                                (headerHeight + heightOffset).toDp()
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .height(containerHeight)
-                            .clipToBounds()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .wrapContentHeight(
-                                    align = Alignment.Bottom,
-                                    unbounded = true
+        ProvideContentColor(color = ExtendedTheme.colors.text) {
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .nestedScroll(headerNestedScrollConnection)
+            ) {
+                val pages = remember {
+                    listOfNotNull(
+                        UserProfilePageData(
+                            id = "threads",
+                            title = {
+                                stringResource(
+                                    id = R.string.title_profile_threads_tab,
+                                    it.get { thread_num }.getShortNumString()
                                 )
-                                .onSizeChanged {
-                                    headerHeight = it.height.toFloat()
-                                }
-                        ) {
-                            UserProfileDetail(
-                                user = user,
-                                modifier = Modifier
-                                    .padding(16.dp)
-                                    .padding(top = 8.dp),
-                                showBtn = showActionBtn,
-                                isSelf = isSelf,
-                                onBtnClick = {
-                                    if (disableButton || !showActionBtn) {
-                                        return@UserProfileDetail
-                                    }
-                                    if (isSelf) {
-                                        context.goToActivity<EditProfileActivity>()
-                                    } else if (user.get { has_concerned } == 0) {
-                                        onFollow()
-                                    } else {
-                                        onUnfollow()
-                                    }
-                                },
-                                onCopyIdClick = {
-                                    TiebaUtil.copyText(
-                                        context,
-                                        user.get { id }.toString()
-                                    )
-                                }
-                            )
+                            },
+                            content = { user, fluid, childTopPadding, childHeader ->
+                                UserPostPage(
+                                    uid = user.get { id },
+                                    isThread = true,
+                                    fluid = fluid,
+                                    topPadding = childTopPadding,
+                                    header = childHeader,
+                                )
+                            }
+                        ),
+                        UserProfilePageData(
+                            id = "posts",
+                            title = {
+                                stringResource(
+                                    id = R.string.title_profile_posts_tab,
+                                    it.get { post_num }.getShortNumString()
+                                )
+                            },
+                            content = { user, fluid, childTopPadding, childHeader ->
+                                UserPostPage(
+                                    uid = user.get { id },
+                                    isThread = false,
+                                    fluid = fluid,
+                                    topPadding = childTopPadding,
+                                    header = childHeader,
+                                )
+                            }
+                        ).takeIf { isSelf },
+                        UserProfilePageData(
+                            id = "concern_forums",
+                            title = {
+                                stringResource(
+                                    id = R.string.title_profile_concern_forums_tab,
+                                    it.get { my_like_num }.toString()
+                                )
+                            },
+                            content = { user, fluid, childTopPadding, childHeader ->
+                                UserLikeForumPage(
+                                    uid = user.get { id },
+                                    fluid = fluid,
+                                    topPadding = childTopPadding,
+                                    header = childHeader,
+                                )
+                            }
+                        ),
+                    ).toImmutableList()
+                }
+                val pagerState = rememberPagerState { pages.size }
+
+                val containerHeight by remember {
+                    derivedStateOf {
+                        with(density) {
+                            (headerHeight + heightOffset).toDp()
                         }
                     }
+                }
 
-                    UserProfileTabRow(
-                        user = user,
-                        pages = pages,
-                        pagerState = pagerState,
-//                                    modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    LazyLoadHorizontalPager(
-                        state = pagerState,
-                        key = { pages[it].id },
-                        modifier = Modifier.fillMaxSize()
+                Box(
+                    modifier = Modifier
+                        .height(containerHeight)
+                        .clipToBounds()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .wrapContentHeight(
+                                align = Alignment.Bottom,
+                                unbounded = true
+                            )
+                            .onSizeChanged {
+                                headerHeight = it.height.toFloat()
+                            }
                     ) {
-                        pages[it].content(user, false)
+                        UserProfileDetail(
+                            user = user,
+                            modifier = Modifier
+                                .padding(
+                                    top = topPadding + 16.dp,
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    bottom = 16.dp,
+                                ),
+                            showBtn = showActionBtn,
+                            isSelf = isSelf,
+                            onBtnClick = {
+                                if (disableButton || !showActionBtn) {
+                                    return@UserProfileDetail
+                                }
+                                if (isSelf) {
+                                    context.goToActivity<EditProfileActivity>()
+                                } else if (user.get { has_concerned } == 0) {
+                                    onFollow()
+                                } else {
+                                    onUnfollow()
+                                }
+                            },
+                            onCopyIdClick = {
+                                TiebaUtil.copyText(
+                                    context,
+                                    user.get { id }.toString()
+                                )
+                            }
+                        )
+                        // Non-sticky tab row scrolls away cleanly with header underneath top bar blur (§6.10)
+                        UserProfileTabRow(
+                            user = user,
+                            pages = pages,
+                            pagerState = pagerState,
+                        )
                     }
+                }
+
+                LazyLoadHorizontalPager(
+                    state = pagerState,
+                    key = { pages[it].id },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    pages[it].content(user, false, 0.dp, null)
                 }
             }
         }
@@ -714,140 +761,138 @@ private fun UserProfileContentNormal(
 @Composable
 private fun UserProfileContentExpanded(
     user: ImmutableHolder<User>,
+    topPadding: Dp,
+    onShowTitleChange: (Boolean) -> Unit,
     showActionBtn: Boolean,
     disableButton: Boolean,
     isSelf: Boolean,
-    onBack: () -> Unit,
     onFollow: () -> Unit,
     onUnfollow: () -> Unit,
-    onSetUserBlack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
 
-    MyScaffold(
-        topBar = {
-            UserProfileToolbar(
-                user = user,
-                isSelf = isSelf,
-                showTitle = false,
-                onSetUserBlack = onSetUserBlack,
-                onBack = onBack
-            )
-        }
-    ) { paddingValues ->
-        ProvideContentColor(color = ExtendedTheme.colors.text) {
-            Box(
-                modifier = Modifier.fillMaxSize()
+    LaunchedEffect(Unit) {
+        onShowTitleChange(false)
+    }
+
+    ProvideContentColor(color = ExtendedTheme.colors.text) {
+        Box(
+            modifier = modifier.fillMaxSize()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.75f)
+                    .align(Alignment.TopCenter),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
+                val pages = remember {
+                    listOfNotNull(
+                        UserProfilePageData(
+                            id = "threads",
+                            title = {
+                                stringResource(
+                                    id = R.string.title_profile_threads_tab,
+                                    it.get { thread_num }.getShortNumString()
+                                )
+                            },
+                            content = { user, expanded, childTopPadding, childHeader ->
+                                UserPostPage(
+                                    uid = user.get { id },
+                                    isThread = true,
+                                    fluid = expanded,
+                                    enablePullRefresh = expanded,
+                                    topPadding = childTopPadding,
+                                    header = childHeader,
+                                )
+                            }
+                        ),
+                        UserProfilePageData(
+                            id = "posts",
+                            title = {
+                                stringResource(
+                                    id = R.string.title_profile_posts_tab,
+                                    it.get { post_num }.getShortNumString()
+                                )
+                            },
+                            content = { user, expanded, childTopPadding, childHeader ->
+                                UserPostPage(
+                                    uid = user.get { id },
+                                    isThread = false,
+                                    fluid = expanded,
+                                    enablePullRefresh = expanded,
+                                    topPadding = childTopPadding,
+                                    header = childHeader,
+                                )
+                            }
+                        ).takeIf { isSelf },
+                        UserProfilePageData(
+                            id = "concern_forums",
+                            title = {
+                                stringResource(
+                                    id = R.string.title_profile_concern_forums_tab,
+                                    it.get { my_like_num }.toString()
+                                )
+                            },
+                            content = { user, expanded, childTopPadding, childHeader ->
+                                UserLikeForumPage(
+                                    uid = user.get { id },
+                                    fluid = expanded,
+                                    enablePullRefresh = expanded,
+                                    topPadding = childTopPadding,
+                                    header = childHeader,
+                                )
+                            }
+                        ),
+                    ).toImmutableList()
+                }
+                val pagerState = rememberPagerState { pages.size }
+
+                UserProfileDetail(
+                    user = user,
                     modifier = Modifier
-                        .padding(paddingValues)
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.75f)
-                        .align(Alignment.TopCenter),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    val pages = remember {
-                        listOfNotNull(
-                            UserProfilePageData(
-                                id = "threads",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_threads_tab,
-                                        it.get { thread_num }.getShortNumString()
-                                    )
-                                },
-                                content = { user, expanded ->
-                                    UserPostPage(
-                                        uid = user.get { id },
-                                        isThread = true,
-                                        fluid = expanded,
-                                        enablePullRefresh = expanded,
-                                    )
-                                }
-                            ),
-                            UserProfilePageData(
-                                id = "posts",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_posts_tab,
-                                        it.get { post_num }.getShortNumString()
-                                    )
-                                },
-                                content = { user, expanded ->
-                                    UserPostPage(
-                                        uid = user.get { id },
-                                        isThread = false,
-                                        fluid = expanded,
-                                        enablePullRefresh = expanded,
-                                    )
-                                }
-                            ).takeIf { isSelf },
-                            UserProfilePageData(
-                                id = "concern_forums",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_concern_forums_tab,
-                                        it.get { my_like_num }.toString()
-                                    )
-                                },
-                                content = { user, expanded ->
-                                    UserLikeForumPage(
-                                        uid = user.get { id },
-                                        fluid = expanded,
-                                        enablePullRefresh = expanded,
-                                    )
-                                }
-                            ),
-                        ).toImmutableList()
-                    }
-                    val pagerState = rememberPagerState { pages.size }
-
-                    UserProfileDetail(
-                        user = user,
-                        modifier = Modifier
-                            .weight(1f)
-                            .align(Alignment.Top),
-                        showBtn = showActionBtn,
-                        isSelf = isSelf,
-                        onBtnClick = {
-                            if (disableButton || !showActionBtn) {
-                                return@UserProfileDetail
-                            }
-                            if (isSelf) {
-                                context.goToActivity<EditProfileActivity>()
-                            } else if (user.get { has_concerned } == 0) {
-                                onFollow()
-                            } else {
-                                onUnfollow()
-                            }
-                        },
-                        onCopyIdClick = {
-                            TiebaUtil.copyText(
-                                context,
-                                user.get { id }.toString()
-                            )
+                        .weight(1f)
+                        .align(Alignment.Top)
+                        .padding(top = topPadding + 16.dp),
+                    showBtn = showActionBtn,
+                    isSelf = isSelf,
+                    onBtnClick = {
+                        if (disableButton || !showActionBtn) {
+                            return@UserProfileDetail
                         }
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(2f)
-                    ) {
-                        UserProfileTabRow(
-                            user = user,
-                            pages = pages,
-                            pagerState = pagerState,
+                        if (isSelf) {
+                            context.goToActivity<EditProfileActivity>()
+                        } else if (user.get { has_concerned } == 0) {
+                            onFollow()
+                        } else {
+                            onUnfollow()
+                        }
+                    },
+                    onCopyIdClick = {
+                        TiebaUtil.copyText(
+                            context,
+                            user.get { id }.toString()
                         )
-
-                        LazyLoadHorizontalPager(
-                            state = pagerState,
-                            key = { pages[it].id },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            pages[it].content(user, true)
-                        }
                     }
+                )
+
+                val expandedTabHeader: @Composable () -> Unit = {
+                    UserProfileTabRow(
+                        user = user,
+                        pages = pages,
+                        pagerState = pagerState,
+                    )
+                }
+
+                LazyLoadHorizontalPager(
+                    state = pagerState,
+                    key = { pages[it].id },
+                    modifier = Modifier
+                        .weight(2f)
+                        .fillMaxHeight(),
+                ) {
+                    pages[it].content(user, true, topPadding, expandedTabHeader)
                 }
             }
         }
@@ -858,7 +903,7 @@ private fun UserProfileContentExpanded(
 data class UserProfilePageData(
     val id: String,
     val title: @Composable (ImmutableHolder<User>) -> String,
-    val content: @Composable (ImmutableHolder<User>, Boolean) -> Unit,
+    val content: @Composable (ImmutableHolder<User>, Boolean, Dp, (@Composable () -> Unit)?) -> Unit,
 )
 
 @OptIn(ExperimentalFoundationApi::class)

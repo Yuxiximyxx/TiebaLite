@@ -323,6 +323,7 @@ fun BaseDialog(
     direction: DirectionState = DirectionState.BOTTOM,
     cancelable: Boolean = true,
     cancelableOnTouchOutside: Boolean = true,
+    backgroundDimEnabled: Boolean = true,
     imePadding: Boolean = true,
     content: @Composable (DialogScope.() -> Unit),
 ) {
@@ -357,6 +358,7 @@ fun BaseDialog(
                 direction = direction,
                 dismissOnBackPress = cancelable,
                 dismissOnClickOutside = cancelableOnTouchOutside,
+                backgroundDimEnabled = backgroundDimEnabled,
                 imePadding = imePadding
             )
         ) {

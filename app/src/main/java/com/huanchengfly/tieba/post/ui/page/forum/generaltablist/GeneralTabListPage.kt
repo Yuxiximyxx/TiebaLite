@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -45,8 +47,9 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.miuix.DesignTokens
+import com.huanchengfly.tieba.post.ui.miuix.isDarkSurface
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -72,6 +75,7 @@ fun GeneralTabListPage(
     forumName: String,
     navTabInfo: FrsTabInfo,
     viewModel: GeneralTabListViewModel = pageViewModel(),
+    refreshIndicatorTopPadding: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -169,89 +173,91 @@ fun GeneralTabListPage(
             .fillMaxSize()
             .pullRefresh(pullRefreshState)
     ) {
-        Column(
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        LoadMoreLayout(
+            isLoading = isLoadingMore,
+            onLoadMore = {
+                viewModel.send(
+                    GeneralTabListUiIntent.LoadMore(
+                        forumId = forumId,
+                        forumName = forumName,
+                        navTabInfo = navTabInfo,
+                        currentPage = currentPage,
+                        lastThreadId = threadList.lastOrNull()?.thread?.get { id } ?: 0,
+                        sortType = sortType,
+                    )
+                )
+            },
+            loadEnd = !hasMore,
+            lazyListState = lazyListState,
+            isEmpty = threadList.isEmpty(),
+            indicatorBottomPadding = navBottom + DesignTokens.LoadMoreIndicatorBottomAboveCapsuleRow,
             modifier = Modifier.fillMaxSize()
         ) {
-            if (navTabInfo.sub_tab_list.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        items = navTabInfo.sub_tab_list,
-                        key = { it.class_id }
-                    ) { menu ->
-                        Chip(
-                            text = menu.class_name,
-                            invertColor = false,
-                            onClick = { }
-                        )
+            ThreadList(
+                state = lazyListState,
+                items = threadList,
+                header = if (navTabInfo.sub_tab_list.isNotEmpty()) {
+                    {
+                        LazyRow(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(
+                                items = navTabInfo.sub_tab_list,
+                                key = { it.class_id }
+                            ) { menu ->
+                                Chip(
+                                    text = menu.class_name,
+                                    invertColor = false,
+                                    onClick = { }
+                                )
+                            }
+                        }
                     }
-                }
-            }
-
-            LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(
-                        GeneralTabListUiIntent.LoadMore(
-                            forumId = forumId,
-                            forumName = forumName,
-                            navTabInfo = navTabInfo,
-                            currentPage = currentPage,
-                            lastThreadId = threadList.lastOrNull()?.thread?.get { id } ?: 0,
-                            sortType = sortType,
+                } else null,
+                onItemClicked = {
+                    navigator.navigate(
+                        ThreadPageDestination(
+                            it.threadId,
+                            forumId = it.forumId,
+                            threadInfo = it
                         )
                     )
                 },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState,
-                isEmpty = threadList.isEmpty(),
-                modifier = Modifier.weight(1f)
-            ) {
-                ThreadList(
-                    state = lazyListState,
-                    items = threadList,
-                    onItemClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                threadInfo = it
-                            )
+                onItemReplyClicked = {
+                    navigator.navigate(
+                        ThreadPageDestination(
+                            it.threadId,
+                            forumId = it.forumId,
+                            scrollToReply = true
                         )
-                    },
-                    onItemReplyClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                scrollToReply = true
-                            )
+                    )
+                },
+                onAgree = { threadInfo ->
+                    viewModel.send(
+                        GeneralTabListUiIntent.Agree(
+                            threadId = threadInfo.id,
+                            postId = threadInfo.firstPostId,
+                            hasAgree = threadInfo.agree?.hasAgree ?: 0,
                         )
-                    },
-                    onAgree = { threadInfo ->
-                        viewModel.send(
-                            GeneralTabListUiIntent.Agree(
-                                threadId = threadInfo.id,
-                                postId = threadInfo.firstPostId,
-                                hasAgree = threadInfo.agree?.hasAgree ?: 0,
-                            )
-                        )
-                    },
-                    onUserClicked = {
-                        navigator.navigate(UserProfilePageDestination(it.id))
-                    }
-                )
-            }
+                    )
+                },
+                onUserClicked = {
+                    navigator.navigate(UserProfilePageDestination(it.id))
+                }
+            )
         }
 
         PullRefreshIndicator(
             refreshing = isRefreshing,
             state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = refreshIndicatorTopPadding),
+            backgroundColor = DesignTokens.cardSurface(isDarkSurface()),
             contentColor = ExtendedTheme.colors.primary,
+            scale = true,
         )
     }
 }
@@ -291,6 +297,7 @@ private fun TopThreadItem(
 private fun ThreadList(
     state: androidx.compose.foundation.lazy.LazyListState,
     items: ImmutableList<ThreadItemData>,
+    header: (@Composable () -> Unit)? = null,
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -301,12 +308,18 @@ private fun ThreadList(
         WindowWidthSizeClass.Expanded -> 0.5f
         else -> 1f
     }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     MyLazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+        contentPadding = PaddingValues(bottom = navBottom + DesignTokens.ForumCapsuleRowBottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (header != null) {
+            item(key = "SubTabList") {
+                header()
+            }
+        }
         itemsIndexed(
             items = items,
             key = { index, (holder) ->
